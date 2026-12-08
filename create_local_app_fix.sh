@@ -24,7 +24,7 @@ log_info "SystemInfoViewer: Is a system monitoring tool"
 log_info "AUTHOR: Magpiny BO"
 log_info "..........................................................."
 log_info " "
-log_info "Version: 0.2.3"
+log_info "Version: 0.3.4"
 log_info "$(date +%d/%m/%Y_%H:%M:%S)"
 log_info "Starting script to create local app in '${APP_DIR}'..."
 

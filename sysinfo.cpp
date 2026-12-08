@@ -4270,7 +4270,7 @@ void MyFrame::OnExit(wxCommandEvent &event) { Close(true); };
 void MyFrame::OnAbout(wxCommandEvent &event) {
   wxMessageBox(
       "Developer: Wanjare Samuel\nDate: Friday 7th May 2024\nWritten "
-      "in C++\nView Your system Info hassle free \nApp Version: 0.3.1-beta",
+      "in C++\nView Your system Info hassle free \nApp Version: 0.3.4-beta",
       "About System Info", wxOK | wxICON_INFORMATION);
 };
 

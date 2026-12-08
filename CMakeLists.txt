@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.31)
-project(sysinfoviewer VERSION 0.3.3 LANGUAGES CXX)
+project(sysinfoviewer VERSION 0.3.4 LANGUAGES CXX)
 
 set(CMAKE_INSTALL_PREFIX "/usr" CACHE PATH "Install path prefix")
 
@@ -75,7 +75,7 @@ set(CPACK_RPM_PACKAGE_LICENSE "MIT")
 set(CPACK_RPM_PACKAGE_GROUP "Applications/System")
 set(CPACK_RPM_PACKAGE_AUTOREQPROV ON)
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Lightweight Linux System Information Viewer")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/Magpiny/sysinfoviewer")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://magpiny.github.io/sysinfoviewer")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_PACKAGE_INSTALL_DIRECTORY ${CPACK_PACKAGE_NAME})
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")

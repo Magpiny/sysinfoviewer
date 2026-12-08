@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/Magpiny/sysinfoviewer/actions/workflows/crossdistro.yml/badge.svg)](https://github.com/Magpiny/sysinfoviewer/actions/workflows/crossdistro.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.3-green.svg)](https://github.com/Magpiny/sysinfoviewer/releases)
+[![Version](https://img.shields.io/badge/version-0.3.4-green.svg)](https://github.com/Magpiny/sysinfoviewer/releases)
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-orange.svg)]()
 [![wxWidgets](https://img.shields.io/badge/wxWidgets-3.3-blueviolet.svg)](https://www.wxwidgets.org/)
 [![Platform](https://img.shields.io/badge/platform-Linux-lightgrey.svg)]()
@@ -38,26 +38,19 @@ SysInfoViewer provides an intuitive, high-performance graphical interface for in
 
 ---
 
-## What's New in v0.3.3
+## What's New in v0.3.4
 
-### Responsive Disk Usage & UI Polish
-- **Harmonized Chart Sizing**: The Disk Usage pie chart now dynamically matches the radius and center alignment of the CPU and Memory usage charts (`std::min(width, height) * 0.4`), ensuring a balanced top-row layout.
-- **Adaptive Multi-Tier Label Wrapping**: Disk usage labels (Total, Used, Free) and disk model identity text intelligently adapt their layout — single-row horizontal on wide screens, wrapped two-row on medium displays, and stacked vertical on narrow panels — preventing text overlap or clipping.
-- **Seamless Canvas Integration**: Removed separate background panel canvas artifacts, allowing all charts to blend cleanly into the native window theme.
+> **Final Legacy Release (`main` branch):** Version `0.3.4` (`sysinfoviewer-legacy`) is the **final release on the `main` branch**. Future development and new releases will continue on the upcoming `1.0` codebase.
 
-### Interactive Searchable Process Manager
-- **Live Process Search**: Real-time filtering search bar to quickly locate processes by process name, PID, or user.
-- **Application Icon Integration**: Running processes are matched with their respective desktop application icons, with clean letter-avatar fallbacks for system daemons and background tasks.
-- **Enhanced Memory Metrics**: Process RAM consumption is now reported in both human-readable megabytes (MB) and total percentage, sorted by RAM usage descending by default.
+### Cross-Distro Native Packaging Overhaul
+- **Portable `.deb` Packages (Ubuntu / Debian / Mint / Pop!_OS):** Built on Ubuntu 22.04 with GCC 14 and statically linked wxWidgets 3.2.12, plus `t64 | non-t64` dependency alternatives so a single `.deb` installs cleanly across Ubuntu 22.04/24.04+, Debian 12/13, Linux Mint, and Pop!_OS.
+- **Portable `.rpm` Packages (Fedora / RHEL / openSUSE):** Built on AlmaLinux 9 with GCC 14 and statically linked wxWidgets 3.2.12 using a clean RPM spec without system directory ownership conflicts.
+- **Native Arch `.pkg.tar.zst` Packages:** Built directly on `archlinux:latest` via `makepkg` against Arch's native `wxwidgets-gtk3` libraries (`pacman -U` ready, eliminating cross-distro wxWidgets vtable/symbol mismatches).
+- **Universal AppImage:** Kept for Linux distributions outside the Arch, Fedora, and Ubuntu families.
 
-### Physical Disk & Storage Architecture Overhaul
-- **Whole-Disk Capacity Resolution**: Resolves root filesystem mount sources to their parent physical block devices (NVMe, SATA, MMC) across sysfs symlinks, reporting accurate total physical disk capacity rather than single-partition constraints.
-- **Dedicated Storage Pane**: Visual bar charts and disk vendor/model metadata for all detected storage drives.
-
-### UPower-Grade Battery & Hardware Subsystems
-- **Precise Core/Thread Separation**: Correctly distinguishes physical CPU cores from hyperthreads via `/proc/cpuinfo`.
-- **UPower-Grade Telemetry**: Native sysfs energy parsing (µWh → Wh, µW → W) supplemented by runtime `upower` integration for complete hardware vendor, model, and serial number reporting.
-- **Modern Display Detection**: Rewritten display and GPU detection layer using `libdrm` for robust multi-monitor and universal desktop environment discovery.
+### CI/CD Verification & Release Automation
+- **Automated Container Install & Launch Checks:** CI now installs and smoke-tests the generated `.deb`, `.rpm`, `.pkg.tar.zst`, and `.AppImage` inside clean Ubuntu, Debian, Fedora, and Arch containers under `xvfb-run` before publishing.
+- **Tag-Triggered Releases & Metadata Sync:** Releases publish automatically to GitHub Releases on tag push, with updated `0.3.4` versioning across CMake, CPack, About dialog, man pages, PKGBUILDs, and project documentation.
 
 ---
 

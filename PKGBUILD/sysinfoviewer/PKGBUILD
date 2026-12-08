@@ -1,38 +1,52 @@
 # Maintainer: MAGPINY BO <magpinyb@proton.me>
 pkgname=sysinfoviewer
-pkgver=0.3.3
+pkgver=0.3.4
 pkgrel=1
 pkgdesc="A comprehensive system information viewer built with wxWidgets"
 arch=('x86_64' 'aarch64')
-url="https://github.com/Magpiny/sysinfoviewer"
+url="https://magpiny.github.io/sysinfoviewer"
 license=('MIT')
 depends=(
   'wxwidgets-gtk3>=2.8'
   'curl'
   'alsa-lib'
   'libdrm'
+  'hicolor-icon-theme'
+)
+makedepends=(
+  'cmake'
 )
 optdepends=(
   'upower: Battery vendor, model, serial and accurate time-remaining'
-  'lspci: GPU name detection fallback'
+  'pciutils: GPU name detection fallback'
   'lm_sensors: Additional hardware monitoring support'
   'smartmontools: Disk health information'
 )
-source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Magpiny/${pkgname}/releases/download/v${pkgver}/${pkgname}-${pkgver}-Linux.tar.gz")
-sha256sums=('0188f879572d881521382e3deea94b5ad9ccbfc63845e3652034361347a7cef8')
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/Magpiny/${pkgname}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  cmake -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build --parallel "$(nproc)"
+}
 
 package() {
-  cd "${srcdir}/${pkgname}-${pkgver}-Linux"
+  cd "${srcdir}/${pkgname}-${pkgver}"
 
-  install -Dm755 "bin/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
+  DESTDIR="${pkgdir}" cmake --install build
+  strip --strip-unneeded "${pkgdir}/usr/bin/${pkgname}" 2>/dev/null || true
 
-  if [ -f "share/applications/${pkgname}.desktop" ]; then
-    install -Dm644 "share/applications/${pkgname}.desktop" \
-      "${pkgdir}/usr/share/applications/${pkgname}.desktop"
+  if [ -f "sysinfoviewer.png" ]; then
+    install -Dm644 "sysinfoviewer.png" \
+      "${pkgdir}/usr/share/icons/hicolor/256x256/apps/${pkgname}.png"
   fi
 
-  if [ -f "share/icons/hicolor/256x256/apps/${pkgname}.png" ]; then
-    install -Dm644 "share/icons/hicolor/256x256/apps/${pkgname}.png" \
-      "${pkgdir}/usr/share/icons/hicolor/256x256/apps/${pkgname}.png"
+  if [ -f "LICENSE" ]; then
+    install -Dm644 "LICENSE" \
+      "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   fi
 }
