@@ -158,7 +158,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential software-properties-common pkg-config file dpkg-dev fakeroot python3 xz-utils bzip2 \
+            build-essential software-properties-common gnupg gpg-agent pkg-config file dpkg-dev fakeroot python3 xz-utils bzip2 \
             libgtk-3-dev libcurl4-openssl-dev libasound2-dev libdrm-dev
           add-apt-repository -y ppa:ubuntu-toolchain-r/test
           apt-get update
