@@ -1,100 +1,140 @@
-cmake_minimum_required(VERSION 3.31)
-project(sysinfoviewer VERSION 0.3.4 LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.28)
+project(sysmon VERSION 1.0.0 LANGUAGES CXX)
 
-set(CMAKE_INSTALL_PREFIX "/usr" CACHE PATH "Install path prefix")
-
-# Set C++ standard
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_EXPORT_COMPILE_COMMANDS $<CONFIG:Debug>)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Find wxWidgets
-find_package(wxWidgets REQUIRED COMPONENTS core base)
-include(${wxWidgets_USE_FILE})
+option(SYSMON_BUILD_TESTS "Build SysMon unit, filesystem, network, and regression tests" ON)
 
-# Find libcurl
-find_package(CURL REQUIRED)
-include_directories(${CURL_INCLUDE_DIRS})
+# ==============================================================================
+# ChartPlus (libwxchartplus) dependency
+# Uses local sibling checkout if present, otherwise fetches v0.1.9 from GitHub
+# ==============================================================================
+set(CHARTPLUS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(CHARTPLUS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(CHARTPLUS_BUILD_FFI OFF CACHE BOOL "" FORCE)
+set(CHARTPLUS_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(CHARTPLUS_BUILD_WX ON CACHE BOOL "" FORCE)
 
-# Find ALSA
-find_package(ALSA REQUIRED)
-
-# Find libdrm for display info
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(DRM REQUIRED libdrm)
-
-# Add source files
-set(SOURCES
-    sysinfo.cpp
-    # Add other source files here
-)
-
-# Create executable
-add_executable(${PROJECT_NAME} ${SOURCES})
-
-# Link wxWidgets libraries
-target_link_libraries(${PROJECT_NAME} PRIVATE ${wxWidgets_LIBRARIES} ${CURL_LIBRARIES})
-
-# Link ALSA library
-target_link_libraries(${PROJECT_NAME} PRIVATE ALSA::ALSA)
-
-# Link libdrm
-if(DRM_FOUND)
-  target_link_libraries(${PROJECT_NAME} PRIVATE ${DRM_LIBRARIES})
+set(SYSMON_CHARTPLUS_DIR "" CACHE PATH "Optional local path to chartplus source tree")
+if(SYSMON_CHARTPLUS_DIR AND EXISTS "${SYSMON_CHARTPLUS_DIR}/CMakeLists.txt")
+    message(STATUS "Using local ChartPlus from SYSMON_CHARTPLUS_DIR: ${SYSMON_CHARTPLUS_DIR}")
+    add_subdirectory("${SYSMON_CHARTPLUS_DIR}" "${CMAKE_BINARY_DIR}/_deps/chartplus-build" EXCLUDE_FROM_ALL)
+elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../chartrplus/CMakeLists.txt")
+    message(STATUS "Using local sibling ChartPlus: ${CMAKE_CURRENT_SOURCE_DIR}/../chartrplus")
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../chartrplus" "${CMAKE_BINARY_DIR}/_deps/chartplus-build" EXCLUDE_FROM_ALL)
+else()
+    include(FetchContent)
+    FetchContent_Declare(
+        chartplus
+        GIT_REPOSITORY https://github.com/Magpiny/chartplus.git
+        GIT_TAG v0.1.9
+        GIT_SHALLOW TRUE
+        EXCLUDE_FROM_ALL
+    )
+    FetchContent_MakeAvailable(chartplus)
 endif()
 
-# Include directories
-target_include_directories(${PROJECT_NAME} PRIVATE
-    ${wxWidgets_INCLUDE_DIRS}
-    ${DRM_INCLUDE_DIRS}
+# ==============================================================================
+# System Dependencies
+# ==============================================================================
+find_package(wxWidgets REQUIRED COMPONENTS core base xrc xml)
+include(${wxWidgets_USE_FILE})
+
+find_package(Threads REQUIRED)
+find_package(CURL REQUIRED)
+find_package(ALSA REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(DRM REQUIRED IMPORTED_TARGET libdrm)
+
+# ==============================================================================
+# SysMon Core Telemetry Library (shared by app + test suite)
+# ==============================================================================
+add_library(sysmon_core STATIC
+    src/utils.cpp
+    src/telemetry.cpp
 )
 
-# Modify your install commands to be more AppImage-friendly
-install(TARGETS ${PROJECT_NAME}
-    RUNTIME DESTINATION bin
-    COMPONENT applications)
+target_include_directories(sysmon_core PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 
-# Install icon (convert .ico to .png for better Linux compatibility)
-install(FILES favicon.ico
-    DESTINATION share/icons/hicolor/256x256/apps
-    RENAME sysinfoviewer.png  # AppImage prefers PNG
-    COMPONENT resources)
+target_link_libraries(sysmon_core PUBLIC
+    ${wxWidgets_LIBRARIES}
+    Threads::Threads
+    CURL::libcurl
+    ALSA::ALSA
+    PkgConfig::DRM
+)
 
+target_compile_options(sysmon_core PRIVATE -Wall -Wextra)
 
+# ==============================================================================
+# SysMon Executable
+# ==============================================================================
+add_executable(sysmon
+    src/main.cpp
+    src/panels/system_info_panel.cpp
+    src/panels/processes_panel.cpp
+    src/panels/disk_usage_panel.cpp
+    src/panels/misc_panel.cpp
+    src/panels/apps_panel.cpp
+)
 
-# CPack configuration
-set(CPACK_GENERATOR "TGZ;DEB;RPM")
-set(CPACK_PACKAGE_NAME "sysinfoviewer")
-set(CPACK_PACKAGE_VENDOR "Wanjare Samuel")
-set(CPACK_PACKAGE_CONTACT "samuelwanjare@protonmail.com")
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Wanjare Samuel <samuelwanjare@protonmail.com>")
-set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
-set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_RPM_PACKAGE_LICENSE "MIT")
-set(CPACK_RPM_PACKAGE_GROUP "Applications/System")
-set(CPACK_RPM_PACKAGE_AUTOREQPROV ON)
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Lightweight Linux System Information Viewer")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://magpiny.github.io/sysinfoviewer")
-set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_PACKAGE_INSTALL_DIRECTORY ${CPACK_PACKAGE_NAME})
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+target_link_libraries(sysmon PRIVATE
+    sysmon_core
+    chartplus::wx
+)
 
-# Desktop file
-set(DESKTOP_FILE "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.desktop")
-file(WRITE ${DESKTOP_FILE}
-"[Desktop Entry]
-Name=System Info Viewer
-Comment=Monitor System Resources
-Exec=sysinfoviewer
-Icon=sysinfoviewer
-Terminal=false
-Type=Application
-Categories=Utility;
-")
+target_compile_options(sysmon PRIVATE -Wall -Wextra)
 
-install(FILES ${DESKTOP_FILE}
-    DESTINATION share/applications
-    COMPONENT desktop)
+# ==============================================================================
+# Test Suite (Unit, Filesystem/Disk Usage, Network/Telemetry, Regression/Edge)
+# ==============================================================================
+if(SYSMON_BUILD_TESTS)
+    enable_testing()
 
-include(CPack)
+    function(sysmon_add_test target_name source_file)
+        add_executable(${target_name} ${source_file})
+        target_link_libraries(${target_name} PRIVATE sysmon_core chartplus::wx)
+        target_compile_options(${target_name} PRIVATE -Wall -Wextra)
+        add_test(NAME ${target_name} COMMAND ${target_name})
+    endfunction()
+
+    sysmon_add_test(sysmon_test_unit tests/test_unit.cpp)
+    sysmon_add_test(sysmon_test_filesystem tests/test_filesystem.cpp)
+    sysmon_add_test(sysmon_test_network tests/test_network.cpp)
+    sysmon_add_test(sysmon_test_regression tests/test_regression.cpp)
+endif()
+
+# ==============================================================================
+# Installation Rules
+# ==============================================================================
+include(GNUInstallDirs)
+
+install(TARGETS sysmon
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+
+install(FILES assets/sysmon.desktop
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications
+)
+
+install(FILES assets/sysmon.png
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/256x256/apps
+    RENAME sysmon.png
+)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/docs/sysmon.1")
+    install(FILES docs/sysmon.1
+        DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
+    )
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+    install(FILES LICENSE
+        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/licenses/sysmon
+    )
+endif()

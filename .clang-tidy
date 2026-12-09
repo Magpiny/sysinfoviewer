@@ -1,0 +1,24 @@
+# .clang-tidy — SysMon C++23 Static Analysis (wxWidgets-aware)
+# SPDX-License-Identifier: MIT
+
+Checks: >
+  -*,
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  clang-analyzer-security.*,
+  clang-analyzer-cplusplus.*,
+  clang-analyzer-core.*,
+  bugprone-*,
+  concurrency-*,
+  performance-*,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -modernize-avoid-c-arrays,
+  -modernize-pass-by-value,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-branch-clone,
+  -bugprone-signed-bitwise,
+  -performance-enum-size
+
+HeaderFilterRegex: '^src/.*'

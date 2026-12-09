@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=SysMon
+GenericName=System Monitor
+Comment=Real-time Linux system monitor with Sunburst disk usage analysis
+Exec=sysmon
+Icon=sysmon
+Terminal=false
+Type=Application
+Categories=System;Monitor;Utility;
+Keywords=system;monitor;cpu;memory;disk;sunburst;processes;hardware;sysmon;
+StartupWMClass=sysmon

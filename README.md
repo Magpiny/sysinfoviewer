@@ -1,176 +1,126 @@
-# SysInfoViewer
+<div align="center">
 
-> A lightweight, native Linux system information and resource monitor built with modern C++ (C++23) and wxWidgets.
+<img src="assets/sysmon.png" alt="SysMon Logo" width="132" height="132" style="border-radius: 50%;" />
 
-[![CI](https://github.com/Magpiny/sysinfoviewer/actions/workflows/crossdistro.yml/badge.svg)](https://github.com/Magpiny/sysinfoviewer/actions/workflows/crossdistro.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.4-green.svg)](https://github.com/Magpiny/sysinfoviewer/releases)
-[![C++23](https://img.shields.io/badge/C%2B%2B-23-orange.svg)]()
-[![wxWidgets](https://img.shields.io/badge/wxWidgets-3.3-blueviolet.svg)](https://www.wxwidgets.org/)
-[![Platform](https://img.shields.io/badge/platform-Linux-lightgrey.svg)]()
-[![AUR](https://img.shields.io/aur/version/sysinfoviewer.svg)](https://aur.archlinux.org/packages/sysinfoviewer)
+# SysMon
 
-SysInfoViewer provides an intuitive, high-performance graphical interface for inspecting and monitoring your Linux workstation — real-time CPU and memory load, responsive disk metrics, UPower-grade battery diagnostics, running processes with live search, installed desktop applications, display/GPU hardware, sound cards, and network interfaces.
+**Modern Linux System Monitor — Crafted in C++23 with Apple HIG Aesthetics & ChartPlus (`libwxchartplus`)**
 
----
+[![Version](https://img.shields.io/badge/version-1.0.0-0EA5E9?style=for-the-badge&labelColor=0B1F3A)](https://github.com/Magpiny/sysinfoviewer/releases)
+[![C++23](https://img.shields.io/badge/C%2B%2B-23-38BDF8?style=for-the-badge&labelColor=0B1F3A)](https://isocpp.org/)
+[![ChartPlus](https://img.shields.io/badge/charts-libwxchartplus-0EA5E9?style=for-the-badge&labelColor=0B1F3A)](https://github.com/Magpiny/chartplus)
+[![License](https://img.shields.io/badge/license-MIT-38BDF8?style=for-the-badge&labelColor=0B1F3A)](LICENSE)
 
-## Screenshots
+*The ground-up successor to `sysinfoviewer` (`main` branch, sunset at `v0.3.4`).*
 
-| System Overview | Process Manager |
-| :---: | :---: |
-| [![Main Window](screenshots/main_window.png)](screenshots/main_window.png) | [![System Processes](screenshots/sys_processes.png)](screenshots/sys_processes.png) |
-| **CPU Architecture** | **Installed Applications** |
-| [![CPU Info](screenshots/cpu_info.png)](screenshots/cpu_info.png) | [![Installed Apps](screenshots/installed_apps.png)](screenshots/installed_apps.png) |
+</div>
 
 ---
 
-## Features
+## Overview
 
-- **System Overview** — OS release, Linux distribution, kernel architecture, desktop environment, user, hostname, and synchronized hardware resource charts at a glance.
-- **Real-Time CPU Monitoring** — Dynamic doughnut chart with accurate physical core count, logical thread count, frequency (MHz), and real-time utilization.
-- **Memory & Swap Breakdown** — Live visual gauges showing total, used, and free system memory updated every second.
-- **Responsive Disk Telemetry** — Proportional pie chart with physical device resolution, adaptive labels, and seamless background blending that resizes dynamically with the panel width.
-- **Advanced Battery Diagnostics** — Deep hardware telemetry combining sysfs and UPower: real-time energy (Wh), discharge/charge rate (W), voltage (V), health percentage, charge cycle count, vendor/model metadata, and remaining runtime estimates.
-- **Interactive Process Manager** — Filterable and sortable process viewer featuring a real-time search bar, desktop icon integration with letter fallbacks, and memory metrics displayed in both MB and percentage.
-- **Storage Devices & Filesystems** — Comprehensive physical disk drive details (vendor, model, serial, capacity) and mounted filesystem partitions with visual capacity bars.
-- **Hardware & Peripherals** — Direct kernel/sysfs inspection of GPU display connectors via `libdrm`, ALSA sound devices, and active network interfaces.
-- **Installed Applications Explorer** — Browse and inspect desktop applications installed across the system.
+**SysMon** (`sysmon`) is a fast, native Linux system monitor designed around **Apple Human Interface Guidelines (HIG)** principles using a restrained **Navy Blue (`#0B1F3A`)**, **Light Blue (`#38BDF8` / `#0EA5E9`)**, and **Smoke White (`#F5F7FA`)** visual language.
+
+Every chart in SysMon — from real-time CPU/RAM/Disk doughnuts to rolling network throughput, per-core load bars, and the interactive multi-ring **Disk Usage Sunburst** — is rendered natively via **[ChartPlus (`libwxchartplus`)](https://github.com/Magpiny/chartplus)**.
 
 ---
 
-## What's New in v0.3.4
+## Key Features
 
-> **Final Legacy Release (`main` branch):** Version `0.3.4` (`sysinfoviewer-legacy`) is the **final release on the `main` branch**. Future development and new releases will continue on the upcoming `1.0` codebase.
+### 1. System Information (`Ctrl+1`)
+- **Processor Doughnut**: Real-time `/proc/stat` CPU utilization, physical/logical core count, average clock frequency (MHz), and 1/5/15-minute load averages.
+- **Memory & Swap Doughnut**: Accurate `/proc/meminfo` breakdown separating **Used**, **Cached**, and **Free** memory plus Swap telemetry.
+- **Primary Storage Doughnut**: Root partition usage paired with physical drive vendor, model, and capacity.
+- **Operating System & Power**: Distribution, kernel release, architecture, desktop environment, uptime, live clock, and **Battery & Power** telemetry (`sysfs` + `upower`) with a ChartPlus charge/health bar chart.
 
-### Cross-Distro Native Packaging Overhaul
-- **Portable `.deb` Packages (Ubuntu / Debian / Mint / Pop!_OS):** Built on Ubuntu 22.04 with GCC 14 and statically linked wxWidgets 3.2.12, plus `t64 | non-t64` dependency alternatives so a single `.deb` installs cleanly across Ubuntu 22.04/24.04+, Debian 12/13, Linux Mint, and Pop!_OS.
-- **Portable `.rpm` Packages (Fedora / RHEL / openSUSE):** Built on AlmaLinux 9 with GCC 14 and statically linked wxWidgets 3.2.12 using a clean RPM spec without system directory ownership conflicts.
-- **Native Arch `.pkg.tar.zst` Packages:** Built directly on `archlinux:latest` via `makepkg` against Arch's native `wxwidgets-gtk3` libraries (`pacman -U` ready, eliminating cross-distro wxWidgets vtable/symbol mismatches).
-- **Universal AppImage:** Kept for Linux distributions outside the Arch, Fedora, and Ubuntu families.
+### 2. Processes (`Ctrl+2`)
+- Live searchable, multi-column sortable process table (Name, PID, User, CPU %, RAM %, Memory, CPU Time, Command).
+- Auto-refresh toggle (3 s), one-click **End Process (`SIGTERM`)**, **Force Kill (`SIGKILL`)**, right-click context menu, process detail inspector, and **Export to CSV**.
 
-### CI/CD Verification & Release Automation
-- **Automated Container Install & Launch Checks:** CI now installs and smoke-tests the generated `.deb`, `.rpm`, `.pkg.tar.zst`, and `.AppImage` inside clean Ubuntu, Debian, Fedora, and Arch containers under `xvfb-run` before publishing.
-- **Tag-Triggered Releases & Metadata Sync:** Releases publish automatically to GitHub Releases on tag push, with updated `0.3.4` versioning across CMake, CPack, About dialog, man pages, PKGBUILDs, and project documentation.
+### 3. Disk Usage — Interactive Sunburst (`Ctrl+3`)
+- **Multi-Ring ChartPlus Sunburst Chart** showing how storage is distributed across mounted partitions and nested directories, labelled with human-readable sizes.
+- **Partition Selector** populated from real mounted filesystems (`/proc/mounts`), plus **Browse Folder…**, **Up**, **Rescan**, and **Cancel** controls.
+- **Non-blocking Background Scanner**: Traverses same-filesystem (`st_dev`) directories off the UI thread with instant cancellation.
+- **Drill-Down Breakdown Table**: Double-click any folder to zoom its Sunburst; right-click to open in your file manager or copy its full path.
+
+### 4. Miscellaneous Hardware & Telemetry (`Ctrl+4`)
+- **Network & Live Throughput**: Interface, IP, MAC, gateway, status, and a 60-second rolling ChartPlus area/line throughput chart (Download & Upload KB/s).
+- **Display & EDID**: Desktop environment, monitor count, resolution, physical screen size, refresh rate, color depth, backlight brightness, and EDID panel identity via `libdrm`.
+- **Storage Devices**: Physical block devices (`lsblk`) with a ChartPlus utilization bar chart, transport type (NVMe/SATA/USB), SSD/HDD classification, and mount points.
+- **CPU & GPU Hardware**: Live per-core CPU load ChartPlus bar chart plus GPU vendor, model, driver, and VRAM detection.
+- **Audio Devices (ALSA)** & **Motherboard / BIOS (DMI)**.
+
+### 5. Installed Applications (`Ctrl+5`)
+- Cross-distro package browser automatically detecting **`pacman`** (Arch/CachyOS/Manjaro), **`dpkg`** (Ubuntu/Debian/Mint), or **`rpm`** (Fedora/RHEL/AlmaLinux).
+- Background loading, instant live search, sortable columns, package detail dialog, and homepage launcher.
 
 ---
 
 ## Installation
 
 ### Arch Linux / CachyOS / Manjaro (AUR)
-
-SysInfoViewer is available on the Arch User Repository (AUR) as `sysinfoviewer`:
-
 ```bash
-# Using paru
-paru -S sysinfoviewer
-
-# Using yay
 yay -S sysinfoviewer
+# Launches as `sysmon`
 ```
 
-The AUR package automatically configures dependencies and installs desktop integration files.
-
----
-
-### Build from Source
-
-#### Prerequisites
-
-**Compiler & Build System**
-- GCC 14+ or Clang 18+ (C++23 support required)
-- CMake 4.2 or later
-- Make or Ninja
-- Git
-
-**Required Libraries & Headers**
-
-| Dependency | Purpose | Arch / CachyOS | Debian / Ubuntu | Fedora |
-| :--- | :--- | :--- | :--- | :--- |
-| **wxWidgets ≥ 3.3** | GUI Framework | `wxwidgets-gtk3` | `libwxgtk3.2-dev` | `wxGTK3-devel` |
-| **libcurl** | Network / Telemetry | `curl` | `libcurl4-openssl-dev` | `libcurl-devel` |
-| **ALSA** | Sound Card Detection | `alsa-lib` | `libasound2-dev` | `alsa-lib-devel` |
-| **libdrm** | Display / GPU Info | `libdrm` | `libdrm-dev` | `libdrm-devel` |
-| **UPower** *(runtime)* | Battery Metadata | `upower` | `upower` | `upower` |
-
-> **Note:** UPower is an optional runtime dependency. If absent, SysInfoViewer continues to function smoothly using direct sysfs telemetry while displaying "Unknown" for vendor/serial fields.
-
-#### Clone the Repository
-
+### Ubuntu / Debian / Linux Mint (`.deb`)
+Download the latest `sysmon_1.0.0_amd64.deb` from [GitHub Releases](https://github.com/Magpiny/sysinfoviewer/releases):
 ```bash
-git clone https://github.com/Magpiny/sysinfoviewer.git
-cd sysinfoviewer
+sudo apt install ./sysmon_1.0.0_amd64.deb
 ```
 
-#### Option A: Quick Build Script (Recommended)
-
-SysInfoViewer includes a build script to compile and prepare binaries:
-
+### Fedora / RHEL / AlmaLinux (`.rpm`)
+Download the latest `sysmon-1.0.0-1.x86_64.rpm` from [GitHub Releases](https://github.com/Magpiny/sysinfoviewer/releases):
 ```bash
-# Build optimized release binary
-./build.sh release
-
-# Build debug binary with verbose logging
-./build.sh debug
-
-# Run binary directly from AppDir
-./AppDir/bin/sysinfoviewer
+sudo dnf install ./sysmon-1.0.0-1.x86_64.rpm
 ```
 
-#### Option B: Standard CMake Workflow
-
+### Universal Linux (`AppImage`)
 ```bash
-# Configure and compile
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j$(nproc)
-
-# Run binary
-./build/sysinfoviewer
-```
-
-#### System Installation
-
-```bash
-sudo cmake --install build
-```
-
-Once installed, SysInfoViewer can be launched from your application launcher or by running:
-
-```bash
-sysinfoviewer
+chmod +x SysMon-1.0.0-x86_64.AppImage
+./SysMon-1.0.0-x86_64.AppImage
 ```
 
 ---
 
-## Contributing
+## Building from Source
 
-Contributions, bug reports, and feature suggestions are welcome!
+### Prerequisites
+- C++23 compiler (`g++ >= 13` or `clang++ >= 17`)
+- `cmake >= 3.20`, `pkg-config`, `git`
+- `wxWidgets 3.2+` (`core`, `base`, `xrc`, `xml`)
+- `Boost` headers (`boost`) — required by `chartplus`
+- `libcurl`, `alsa-lib`, `libdrm`
 
-1. Fork the repository and create a feature branch (`git checkout -b feature/amazing-feature`).
-2. Commit your changes (`git commit -m 'feat: add amazing feature'`).
-3. Push to your branch (`git push origin feature/amazing-feature`).
-4. Open a Pull Request.
+### Build
+```bash
+git clone --branch fresh https://github.com/Magpiny/sysinfoviewer.git sysmon
+cd sysmon
+./build.sh
+./build/sysmon
+```
 
-Please include relevant system information and logs when filing bug reports.
+> CMake automatically uses a sibling `../chartrplus` checkout if present, or fetches `Magpiny/chartplus` (`v0.1.9`) via `FetchContent`.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl+1` .. `Ctrl+5` | Switch between the 5 monitor tabs |
+| `F5` | Refresh all telemetry panels |
+| `Ctrl+Q` | Quit SysMon |
+
+---
+
+## Legacy Branch Note
+
+The original `sysinfoviewer` (`v0.3.4`) is preserved as a sunset legacy archive on the [`main`](https://github.com/Magpiny/sysinfoviewer/tree/main) branch. All active development now lives on the **`fresh`** branch as **SysMon**.
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for complete details.
-
----
-
-## Author
-
-**Wanjare Samuel**  
-- Email: [samuelwanjare@protonmail.com](mailto:samuelwanjare@protonmail.com)  
-- GitHub: [@Magpiny](https://github.com/Magpiny)
-
----
-
-## Acknowledgements
-
-- [wxWidgets](https://www.wxwidgets.org/) — Cross-platform GUI framework
-- [UPower](https://upower.freedesktop.org/) — Power management and battery telemetry
-- [FreeDesktop](https://www.freedesktop.org/) — Icon themes and desktop standards
-- All contributors and community members supporting SysInfoViewer
+Licensed under the [MIT License](LICENSE).

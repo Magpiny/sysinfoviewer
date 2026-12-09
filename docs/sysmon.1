@@ -1,0 +1,45 @@
+.TH SYSMON 1 "December 2026" "SysMon 1.0.0" "User Commands"
+.SH NAME
+sysmon \- modern Linux system monitor with Sunburst disk usage analysis
+.SH SYNOPSIS
+.B sysmon
+.SH DESCRIPTION
+.B SysMon
+is a native Linux system monitoring application built in C++23 with wxWidgets
+and ChartPlus (libwxchartplus). It provides real-time telemetry across five
+Apple HIG-inspired views:
+.TP
+.B System Information (Ctrl+1)
+Live CPU, Memory/Swap, and Primary Storage doughnut charts, plus OS, uptime,
+and Battery & Power diagnostics.
+.TP
+.B Processes (Ctrl+2)
+Searchable, sortable process table with SIGTERM/SIGKILL management, detail
+inspection, and CSV export.
+.TP
+.B Disk Usage (Ctrl+3)
+Interactive multi-ring ChartPlus Sunburst visualization of disk usage across
+mounted partitions and directories, with non-blocking background scanning and
+folder drill-down.
+.TP
+.B Miscellaneous Info (Ctrl+4)
+Live 60-second rolling network throughput chart, display EDID diagnostics,
+storage utilization bars, per-core CPU bars, GPU info, ALSA audio devices,
+and DMI motherboard/BIOS metadata.
+.TP
+.B Installed Applications (Ctrl+5)
+Cross-distro package inspector supporting pacman, dpkg, and rpm.
+.SH SHORTCUTS
+.TP
+.B Ctrl+1 .. Ctrl+5
+Switch between monitor tabs.
+.TP
+.B F5
+Refresh all telemetry panels.
+.TP
+.B Ctrl+Q
+Quit SysMon.
+.SH AUTHOR
+Samuel Wanjare (Magpiny) <https://github.com/Magpiny/sysinfoviewer>
+.SH LICENSE
+MIT License.

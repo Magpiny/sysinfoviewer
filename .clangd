@@ -1,0 +1,19 @@
+# .clangd — SysMon C++23 Language Server Configuration
+# SPDX-License-Identifier: MIT
+
+CompileFlags:
+  CompilationDatabase: build
+  Add:
+    - -std=c++23
+    - -Wall
+    - -Wextra
+
+Diagnostics:
+  UnusedIncludes: None
+  ClangTidy:
+    FastCheckFilter: Loose
+
+InlayHints:
+  Enabled: true
+  ParameterNames: true
+  DeducedTypes: true

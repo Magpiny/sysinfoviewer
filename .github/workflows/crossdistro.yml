@@ -1,1000 +1,517 @@
-name: Cross-Distro Build & Release
+name: Cross-Distro Build & Release (SysMon)
 
 on:
   push:
-    branches:
-      - main
+    branches: [ main, fresh ]
     tags:
       - 'v*'
-      - 'legacy-*'
-      - '[0-9]*'
   pull_request:
-    branches:
-      - main
+    branches: [ main, fresh ]
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+permissions:
+  contents: write
 
 env:
-  CMAKE_BUILD_TYPE: Release
-  BUILD_DIR: build
-  CMAKE_VERSION: 4.5.1
-  WX_VERSION: 3.2.12
+  APP_NAME: sysmon
+  WX_VER: "3.2.6"
+  CMAKE_VER: "4.2.1"
+  BOOST_VER: "1.92.0"
 
 jobs:
-  # =========================================================================
-  # 0. Resolve Build Metadata (sysinfoviewer-legacy) & Version
-  # =========================================================================
-  prepare:
-    name: Resolve Build Metadata
+  meta:
+    name: Resolve Release Metadata
     runs-on: ubuntu-latest
     outputs:
-      app_name: ${{ steps.meta.outputs.app_name }}
-      display_name: ${{ steps.meta.outputs.display_name }}
-      version: ${{ steps.meta.outputs.version }}
-      deb_version: ${{ steps.meta.outputs.deb_version }}
-      rpm_version: ${{ steps.meta.outputs.rpm_version }}
-      rpm_release: ${{ steps.meta.outputs.rpm_release }}
-      arch_pkgver: ${{ steps.meta.outputs.arch_pkgver }}
-      is_release: ${{ steps.meta.outputs.is_release }}
-      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      version: ${{ steps.info.outputs.version }}
+      is_tag: ${{ steps.info.outputs.is_tag }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Determine app metadata and version
-        id: meta
+      - name: Determine version
+        id: info
         run: |
-          python3 - << 'PY'
-          import os, re, subprocess
-
-          ref = os.environ.get("GITHUB_REF", "")
-          ref_name = os.environ.get("GITHUB_REF_NAME", "")
-
-          def run_git(*args):
-              return subprocess.run(["git", *args], capture_output=True, text=True)
-
-          cmake_txt = ""
-          if os.path.exists("CMakeLists.txt"):
-              cmake_txt = open("CMakeLists.txt", encoding="utf-8", errors="ignore").read()
-
-          app_name = "sysinfoviewer-legacy"
-          display_name = "SysInfoViewer Legacy"
-
-          # Extract base version from CMakeLists.txt
-          m_cmake = re.search(r"project\s*\([^)]*\bVERSION\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)", cmake_txt)
-          base_ver = m_cmake.group(1) if m_cmake else "0.3.4"
-          short_sha = run_git("rev-parse", "--short", "HEAD").stdout.strip() or "0000000"
-
-          is_release = ref.startswith("refs/tags/")
-          is_prerelease = False
-
-          if is_release:
-              raw = ref_name
-              cleaned = re.sub(
-                  r"^(?:sysinfoviewer-legacy[-_]|legacy[-_])?v?",
-                  "",
-                  raw,
-                  flags=re.IGNORECASE,
-              )
-              cleaned = re.sub(r"[-_]legacy$", "", cleaned, flags=re.IGNORECASE)
-              if not re.match(r"^[0-9]+(?:\.[0-9]+)*", cleaned):
-                  cleaned = base_ver
-
-              version = cleaned
-              is_prerelease = any(k in raw.lower() for k in ("-alpha", "-beta", "-rc", "~alpha", "~beta", "~rc"))
-
-              if "-" in cleaned:
-                  up, suf = cleaned.split("-", 1)
-                  up = re.sub(r"[^0-9A-Za-z.+~]", ".", up)
-                  suf_clean = re.sub(r"[^0-9A-Za-z.]", ".", suf)
-                  deb_version = f"{up}~{suf_clean}"
-                  rpm_version = up
-                  rpm_release = f"0.1.{suf_clean}"
-              else:
-                  deb_version = cleaned
-                  rpm_version = re.sub(r"[^0-9A-Za-z._]", ".", cleaned)
-                  rpm_release = "1"
-
-              arch_pkgver = re.sub(r"[^0-9A-Za-z._+]", ".", cleaned)
-          else:
-              version = f"{base_ver}-git.{short_sha}"
-              deb_version = f"{base_ver}~git{short_sha}"
-              rpm_version = base_ver
-              rpm_release = f"0.git{short_sha}"
-              arch_pkgver = f"{base_ver}.git.{short_sha}"
-
-          outputs = {
-              "app_name": app_name,
-              "display_name": display_name,
-              "version": version,
-              "deb_version": deb_version,
-              "rpm_version": rpm_version,
-              "rpm_release": rpm_release,
-              "arch_pkgver": arch_pkgver,
-              "is_release": "true" if is_release else "false",
-              "is_prerelease": "true" if is_prerelease else "false",
-          }
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              for k, v in outputs.items():
-                  print(f"{k}={v}")
-                  fh.write(f"{k}={v}\n")
-          PY
-
-  # =========================================================================
-  # 1. Ubuntu / Debian Build & Portable .deb Packaging (glibc 2.35 + static wxWidgets)
-  # =========================================================================
-  build-ubuntu:
-    name: Build & Package (Ubuntu / Debian .deb)
-    needs: prepare
-    runs-on: ubuntu-latest
-    container:
-      image: ubuntu:22.04
-      options: --user root
-    steps:
-      - name: Install bootstrap tools (git, curl, tar, zstd)
-        run: |
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            git ca-certificates tar zstd curl xz-utils bzip2
-
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-
-      - name: Configure git safe directory
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Install build dependencies and GCC 14 (Ubuntu 22.04)
-        run: |
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            build-essential software-properties-common gnupg gpg-agent pkg-config file dpkg-dev fakeroot python3 xz-utils bzip2 \
-            libgtk-3-dev libcurl4-openssl-dev libasound2-dev libdrm-dev
-          add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          apt-get update
-          apt-get install -y --no-install-recommends g++-14
-
-      - name: Cache CMake
-        id: cache-cmake
-        uses: actions/cache@v4
-        with:
-          path: /opt/cmake
-          key: cmake-${{ env.CMAKE_VERSION }}-ubuntu22.04-x86_64
-
-      - name: Install CMake ${{ env.CMAKE_VERSION }}
-        run: |
-          if [ ! -x /opt/cmake/bin/cmake ]; then
-            mkdir -p /opt/cmake
-            curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${{ env.CMAKE_VERSION }}/cmake-${{ env.CMAKE_VERSION }}-linux-x86_64.tar.gz" \
-              | tar -xz --strip-components=1 -C /opt/cmake
-          fi
-          echo "/opt/cmake/bin" >> "$GITHUB_PATH"
-          /opt/cmake/bin/cmake --version
-
-      - name: Cache static wxWidgets ${{ env.WX_VERSION }}
-        id: cache-wx
-        uses: actions/cache@v4
-        with:
-          path: /opt/wx-static
-          key: wx-static-${{ env.WX_VERSION }}-ubuntu22.04-gcc14-v1
-
-      - name: Build static wxWidgets ${{ env.WX_VERSION }} (if not cached)
-        run: |
-          if [ ! -x /opt/wx-static/bin/wx-config ]; then
-            mkdir -p /tmp/wxbuild
-            curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${{ env.WX_VERSION }}/wxWidgets-${{ env.WX_VERSION }}.tar.bz2" \
-              -o /tmp/wxbuild/wx.tar.bz2
-            tar -xjf /tmp/wxbuild/wx.tar.bz2 -C /tmp/wxbuild
-            mkdir -p "/tmp/wxbuild/wxWidgets-${{ env.WX_VERSION }}/build-gtk3-static"
-            cd "/tmp/wxbuild/wxWidgets-${{ env.WX_VERSION }}/build-gtk3-static"
-            CC=gcc-14 CXX=g++-14 ../configure \
-              --prefix=/opt/wx-static \
-              --with-gtk=3 \
-              --disable-shared \
-              --enable-unicode \
-              --with-libpng=builtin \
-              --with-libjpeg=builtin \
-              --with-libtiff=builtin \
-              --with-zlib=builtin \
-              --with-expat=builtin \
-              --with-regex=builtin \
-              --without-liblzma \
-              --without-sdl \
-              --disable-webview \
-              --disable-mediactrl \
-              CFLAGS="-O2 -ffunction-sections -fdata-sections" \
-              CXXFLAGS="-O2 -ffunction-sections -fdata-sections"
-            make -j"$(nproc)"
-            make install
-            rm -rf /tmp/wxbuild
-          fi
-          /opt/wx-static/bin/wx-config --version
-
-      - name: Configure and compile project
-        run: |
-          cmake -B "${{ env.BUILD_DIR }}" \
-            -DCMAKE_BUILD_TYPE="${{ env.CMAKE_BUILD_TYPE }}" \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_C_COMPILER=gcc-14 \
-            -DCMAKE_CXX_COMPILER=g++-14 \
-            -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -ffunction-sections -fdata-sections" \
-            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -Wl,--exclude-libs,libstdc++.a -Wl,--gc-sections" \
-            -DwxWidgets_CONFIG_EXECUTABLE=/opt/wx-static/bin/wx-config \
-            --no-warn-unused-cli
-          cmake --build "${{ env.BUILD_DIR }}" --parallel "$(nproc)"
-
-      - name: Stage and package .deb
-        env:
-          APP_NAME: ${{ needs.prepare.outputs.app_name }}
-          DISPLAY_NAME: ${{ needs.prepare.outputs.display_name }}
-          DEB_VERSION: ${{ needs.prepare.outputs.deb_version }}
-        run: |
-          STAGE="/tmp/deb_stage"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-          DESTDIR="$STAGE" cmake --install "${{ env.BUILD_DIR }}"
-
-          # Normalize executable to /usr/bin/${APP_NAME}
-          if [ ! -f "${STAGE}/usr/bin/${APP_NAME}" ]; then
-            bin_file=$(find "${STAGE}/usr/bin" -maxdepth 1 -type f -executable | head -n 1)
-            test -n "$bin_file"
-            mv "$bin_file" "${STAGE}/usr/bin/${APP_NAME}"
-          fi
-          strip --strip-unneeded "${STAGE}/usr/bin/${APP_NAME}"
-          chmod 0755 "${STAGE}/usr/bin/${APP_NAME}"
-
-          # Normalize desktop entry
-          rm -f "${STAGE}/usr/share/applications/"*.desktop
-          install -d "${STAGE}/usr/share/applications"
-          cat > "${STAGE}/usr/share/applications/${APP_NAME}.desktop" << EOF
-          [Desktop Entry]
-          Name=${DISPLAY_NAME}
-          Comment=Lightweight Linux System Information Viewer
-          Exec=${APP_NAME}
-          Icon=${APP_NAME}
-          Terminal=false
-          Type=Application
-          Categories=Utility;System;
-          EOF
-          chmod 0644 "${STAGE}/usr/share/applications/${APP_NAME}.desktop"
-
-          # Ensure real PNG icon (avoid .ico masquerading as .png)
-          rm -f "${STAGE}/usr/share/icons/hicolor/256x256/apps/"*.png
-          install -d "${STAGE}/usr/share/icons/hicolor/256x256/apps"
-          if [ -f "${APP_NAME}.png" ]; then
-            install -m 0644 "${APP_NAME}.png" "${STAGE}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-          elif [ -f "sysinfoviewer.png" ]; then
-            install -m 0644 "sysinfoviewer.png" "${STAGE}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-          elif [ -f "favicon" ]; then
-            install -m 0644 "favicon" "${STAGE}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-          fi
-
-          if [ -f "LICENSE" ]; then
-            install -Dm644 "LICENSE" "${STAGE}/usr/share/doc/${APP_NAME}/copyright"
-          fi
-
-          # Compute shared library dependencies and add t64 | non-t64 alternatives
-          mkdir -p /tmp/shlib_ctx/debian
-          cat > /tmp/shlib_ctx/debian/control << EOF
-          Source: ${APP_NAME}
-
-          Package: ${APP_NAME}
-          Architecture: amd64
-          EOF
-
-          RAW_DEPS=$(cd /tmp/shlib_ctx && dpkg-shlibdeps -O -e "${STAGE}/usr/bin/${APP_NAME}" | sed 's/^shlibs:Depends=//')
-          echo "Raw dpkg-shlibdeps: ${RAW_DEPS}"
-
-          NORM_DEPS=$(python3 - "$RAW_DEPS" << 'PY'
-          import re, sys
-          raw = sys.argv[1]
-          t64_pkgs = {
-              "libasound2",
-              "libatk-bridge2.0-0",
-              "libatk1.0-0",
-              "libcups2",
-              "libcurl3-gnutls",
-              "libcurl4",
-              "libglib2.0-0",
-              "libgtk-3-0",
-              "libpng16-16",
-          }
-          out = []
-          for part in [p.strip() for p in raw.split(",") if p.strip()]:
-              m = re.match(r"^([^\s(]+)(.*)$", part)
-              if not m:
-                  out.append(part)
-                  continue
-              pkg, rest = m.group(1), m.group(2)
-              if pkg in t64_pkgs:
-                  t64_name = "libcurl3t64-gnutls" if pkg == "libcurl3-gnutls" else f"{pkg}t64"
-                  out.append(f"{t64_name}{rest} | {pkg}{rest}")
-              else:
-                  out.append(part)
-          out.append("hicolor-icon-theme")
-          print(", ".join(out))
-          PY
-          )
-          echo "Normalized Depends: ${NORM_DEPS}"
-
-          INSTALLED_KB=$(du -sk "${STAGE}/usr" | cut -f1)
-          mkdir -p "${STAGE}/DEBIAN"
-          cat > "${STAGE}/DEBIAN/control" << EOF
-          Package: ${APP_NAME}
-          Version: ${DEB_VERSION}
-          Section: utils
-          Priority: optional
-          Architecture: amd64
-          Maintainer: Wanjare Samuel <samuelwanjare@protonmail.com>
-          Homepage: https://magpiny.github.io/sysinfoviewer
-          Installed-Size: ${INSTALLED_KB}
-          Depends: ${NORM_DEPS}
-          Recommends: upower, pciutils
-          Description: Lightweight Linux System Information Viewer
-           Native C++ system information and real-time hardware monitor.
-          EOF
-
-          (cd "$STAGE" && find usr -type f -print0 | xargs -0 md5sum > DEBIAN/md5sums)
-          chmod 0644 "${STAGE}/DEBIAN/control" "${STAGE}/DEBIAN/md5sums"
-
-          mkdir -p dist
-          DEB_FILE="dist/${APP_NAME}_${DEB_VERSION}_amd64.deb"
-          dpkg-deb --root-owner-group --build "$STAGE" "$DEB_FILE"
-
-          echo "=== Inspecting ${DEB_FILE} ==="
-          dpkg-deb -I "$DEB_FILE"
-          dpkg-deb -c "$DEB_FILE"
-          readelf -d "${STAGE}/usr/bin/${APP_NAME}" | grep -E "NEEDED|RPATH|RUNPATH" || true
-          readelf --version-info "${STAGE}/usr/bin/${APP_NAME}" | grep -E "Name: GLIBC" || true
-          ldd "${STAGE}/usr/bin/${APP_NAME}"
-
-      - name: Upload Debian package artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-deb
-          path: dist/*.deb
-          if-no-files-found: error
-          retention-days: 14
-
-  # =========================================================================
-  # 2. Fedora / RHEL / openSUSE Build & Clean .rpm Packaging (glibc 2.34 + static wxWidgets)
-  # =========================================================================
-  build-fedora:
-    name: Build & Package (Fedora / RPM .rpm)
-    needs: prepare
-    runs-on: ubuntu-latest
-    container:
-      image: almalinux:9
-      options: --user root
-    steps:
-      - name: Install bootstrap tools (git, tar, zstd)
-        run: |
-          dnf install -y --allowerasing git ca-certificates tar zstd
-
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-
-      - name: Configure git safe directory
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Install build dependencies and GCC 14 (AlmaLinux 9)
-        run: |
-          dnf install -y dnf-plugins-core
-          dnf config-manager --set-enabled crb
-          dnf install -y --allowerasing \
-            gcc-toolset-14 gcc-toolset-14-libstdc++-devel \
-            gtk3-devel alsa-lib-devel libdrm-devel libcurl-devel \
-            rpm-build file make pkgconfig bzip2 xz which
-
-      - name: Cache CMake
-        id: cache-cmake
-        uses: actions/cache@v4
-        with:
-          path: /opt/cmake
-          key: cmake-${{ env.CMAKE_VERSION }}-almalinux9-x86_64
-
-      - name: Install CMake ${{ env.CMAKE_VERSION }}
-        run: |
-          if [ ! -x /opt/cmake/bin/cmake ]; then
-            mkdir -p /opt/cmake
-            curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${{ env.CMAKE_VERSION }}/cmake-${{ env.CMAKE_VERSION }}-linux-x86_64.tar.gz" \
-              | tar -xz --strip-components=1 -C /opt/cmake
-          fi
-          echo "/opt/cmake/bin" >> "$GITHUB_PATH"
-          /opt/cmake/bin/cmake --version
-
-      - name: Cache static wxWidgets ${{ env.WX_VERSION }}
-        id: cache-wx
-        uses: actions/cache@v4
-        with:
-          path: /opt/wx-static
-          key: wx-static-${{ env.WX_VERSION }}-almalinux9-gcc14-v1
-
-      - name: Build static wxWidgets ${{ env.WX_VERSION }} (if not cached)
-        run: |
-          source /opt/rh/gcc-toolset-14/enable
-          if [ ! -x /opt/wx-static/bin/wx-config ]; then
-            mkdir -p /tmp/wxbuild
-            curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${{ env.WX_VERSION }}/wxWidgets-${{ env.WX_VERSION }}.tar.bz2" \
-              -o /tmp/wxbuild/wx.tar.bz2
-            tar -xjf /tmp/wxbuild/wx.tar.bz2 -C /tmp/wxbuild
-            mkdir -p "/tmp/wxbuild/wxWidgets-${{ env.WX_VERSION }}/build-gtk3-static"
-            cd "/tmp/wxbuild/wxWidgets-${{ env.WX_VERSION }}/build-gtk3-static"
-            ../configure \
-              --prefix=/opt/wx-static \
-              --with-gtk=3 \
-              --disable-shared \
-              --enable-unicode \
-              --with-libpng=builtin \
-              --with-libjpeg=builtin \
-              --with-libtiff=builtin \
-              --with-zlib=builtin \
-              --with-expat=builtin \
-              --with-regex=builtin \
-              --without-liblzma \
-              --without-sdl \
-              --disable-webview \
-              --disable-mediactrl \
-              CFLAGS="-O2 -ffunction-sections -fdata-sections" \
-              CXXFLAGS="-O2 -ffunction-sections -fdata-sections"
-            make -j"$(nproc)"
-            make install
-            rm -rf /tmp/wxbuild
-          fi
-          /opt/wx-static/bin/wx-config --version
-
-      - name: Configure and compile project
-        run: |
-          source /opt/rh/gcc-toolset-14/enable
-          cmake -B "${{ env.BUILD_DIR }}" \
-            -DCMAKE_BUILD_TYPE="${{ env.CMAKE_BUILD_TYPE }}" \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -ffunction-sections -fdata-sections" \
-            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -Wl,--exclude-libs,libstdc++.a -Wl,--gc-sections" \
-            -DwxWidgets_CONFIG_EXECUTABLE=/opt/wx-static/bin/wx-config \
-            --no-warn-unused-cli
-          cmake --build "${{ env.BUILD_DIR }}" --parallel "$(nproc)"
-
-      - name: Stage and package .rpm
-        env:
-          APP_NAME: ${{ needs.prepare.outputs.app_name }}
-          DISPLAY_NAME: ${{ needs.prepare.outputs.display_name }}
-          RPM_VERSION: ${{ needs.prepare.outputs.rpm_version }}
-          RPM_RELEASE: ${{ needs.prepare.outputs.rpm_release }}
-        run: |
-          STAGE="/tmp/rpm_stage"
-          RPMBUILD_TOP="/tmp/rpmbuild"
-          rm -rf "$STAGE" "$RPMBUILD_TOP"
-          mkdir -p "$STAGE" "$RPMBUILD_TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-
-          DESTDIR="$STAGE" cmake --install "${{ env.BUILD_DIR }}"
-
-          if [ ! -f "${STAGE}/usr/bin/${APP_NAME}" ]; then
-            bin_file=$(find "${STAGE}/usr/bin" -maxdepth 1 -type f -executable | head -n 1)
-            test -n "$bin_file"
-            mv "$bin_file" "${STAGE}/usr/bin/${APP_NAME}"
-          fi
-          strip --strip-unneeded "${STAGE}/usr/bin/${APP_NAME}"
-          chmod 0755 "${STAGE}/usr/bin/${APP_NAME}"
-
-          rm -f "${STAGE}/usr/share/applications/"*.desktop
-          install -d "${STAGE}/usr/share/applications"
-          cat > "${STAGE}/usr/share/applications/${APP_NAME}.desktop" << EOF
-          [Desktop Entry]
-          Name=${DISPLAY_NAME}
-          Comment=Lightweight Linux System Information Viewer
-          Exec=${APP_NAME}
-          Icon=${APP_NAME}
-          Terminal=false
-          Type=Application
-          Categories=Utility;System;
-          EOF
-          chmod 0644 "${STAGE}/usr/share/applications/${APP_NAME}.desktop"
-
-          rm -f "${STAGE}/usr/share/icons/hicolor/256x256/apps/"*.png
-          install -d "${STAGE}/usr/share/icons/hicolor/256x256/apps"
-          if [ -f "${APP_NAME}.png" ]; then
-            install -m 0644 "${APP_NAME}.png" "${STAGE}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-          elif [ -f "sysinfoviewer.png" ]; then
-            install -m 0644 "sysinfoviewer.png" "${STAGE}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-          elif [ -f "favicon" ]; then
-            install -m 0644 "favicon" "${STAGE}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-          fi
-
-          if [ -f "LICENSE" ]; then
-            cp "LICENSE" "${RPMBUILD_TOP}/SOURCES/LICENSE"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/v}"
+            echo "version=${VER}" >> "$GITHUB_OUTPUT"
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
           else
-            touch "${RPMBUILD_TOP}/SOURCES/LICENSE"
+            echo "version=1.0.0" >> "$GITHUB_OUTPUT"
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
           fi
 
-          cat > "${RPMBUILD_TOP}/SPECS/${APP_NAME}.spec" << EOF
-          %global debug_package %{nil}
-          %define _build_id_links none
-
-          Name:           ${APP_NAME}
-          Version:        ${RPM_VERSION}
-          Release:        ${RPM_RELEASE}
-          Summary:        Lightweight Linux System Information Viewer
-          License:        MIT
-          URL:            https://magpiny.github.io/sysinfoviewer
-          Requires:       hicolor-icon-theme
-          Recommends:     upower
-          Recommends:     pciutils
-          AutoReqProv:    yes
-
-          %description
-          A lightweight, native C++ Linux system information and resource monitor
-          providing real-time CPU, memory, disk, battery, process, and hardware telemetry.
-
-          %install
-          install -Dm755 ${STAGE}/usr/bin/${APP_NAME} %{buildroot}/usr/bin/${APP_NAME}
-          install -Dm644 ${STAGE}/usr/share/applications/${APP_NAME}.desktop %{buildroot}/usr/share/applications/${APP_NAME}.desktop
-          install -Dm644 ${STAGE}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png
-          install -Dm644 ${RPMBUILD_TOP}/SOURCES/LICENSE %{buildroot}/usr/share/licenses/${APP_NAME}/LICENSE
-
-          %files
-          %dir /usr/share/licenses/${APP_NAME}
-          /usr/share/licenses/${APP_NAME}/LICENSE
-          /usr/bin/${APP_NAME}
-          /usr/share/applications/${APP_NAME}.desktop
-          /usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png
-          EOF
-
-          rpmbuild --define "_topdir ${RPMBUILD_TOP}" -bb "${RPMBUILD_TOP}/SPECS/${APP_NAME}.spec"
-
-          mkdir -p dist
-          cp "${RPMBUILD_TOP}"/RPMS/x86_64/*.rpm dist/
-
-          echo "=== Inspecting RPM ==="
-          rpm -qip dist/*.rpm
-          rpm -qpR dist/*.rpm
-          rpm -qpl dist/*.rpm
-          readelf -d "${STAGE}/usr/bin/${APP_NAME}" | grep -E "NEEDED|RPATH|RUNPATH" || true
-          readelf --version-info "${STAGE}/usr/bin/${APP_NAME}" | grep -E "Name: GLIBC" || true
-          ldd "${STAGE}/usr/bin/${APP_NAME}"
-
-      - name: Upload RPM package artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-rpm
-          path: dist/*.rpm
-          if-no-files-found: error
-          retention-days: 14
-
-  # =========================================================================
-  # 3. Arch Linux Native Build & .pkg.tar.zst Packaging (Arch / CachyOS / Manjaro)
-  # =========================================================================
   build-arch:
-    name: Build & Package (Arch Linux .pkg.tar.zst)
-    needs: prepare
+    name: Arch Linux (.pkg.tar.zst)
+    needs: meta
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
-      options: --user root
     steps:
-      - name: Install git and base-devel
-        run: pacman -Syu --noconfirm git base-devel
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git cmake gcc pkgconf boost \
+            wxwidgets-gtk3 curl alsa-lib libdrm pciutils upower util-linux
 
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
 
-      - name: Configure git safe directory
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Install dependencies (Arch)
-        run: |
-          pacman -S --noconfirm --needed \
-            cmake wxwidgets-gtk3 curl alsa-lib libdrm upower file desktop-file-utils
-
-      - name: Build and package .pkg.tar.zst via makepkg
+      - name: Build Arch package
         env:
-          APP_NAME: ${{ needs.prepare.outputs.app_name }}
-          DISPLAY_NAME: ${{ needs.prepare.outputs.display_name }}
-          ARCH_PKGVER: ${{ needs.prepare.outputs.arch_pkgver }}
+          PKGVER: ${{ needs.meta.outputs.version }}
         run: |
-          id -u builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
-          ARCHBUILD="/tmp/archbuild"
-          rm -rf "$ARCHBUILD"
-          mkdir -p "$ARCHBUILD/src_tree"
-
-          tar --exclude='.git' --exclude="${{ env.BUILD_DIR }}" --exclude='dist' -cf - . \
-            | tar -xf - -C "$ARCHBUILD/src_tree"
-
-          cat > "$ARCHBUILD/PKGBUILD" << EOF
-          pkgname="${APP_NAME}"
-          pkgver="${ARCH_PKGVER}"
+          useradd -m builder
+          mkdir -p /tmp/archbuild/src
+          cp -r "${GITHUB_WORKSPACE}" /tmp/archbuild/src/sysinfoviewer
+          cat > /tmp/archbuild/PKGBUILD <<EOF
+          pkgname=sysinfoviewer
+          pkgver=${PKGVER}
           pkgrel=1
-          pkgdesc="Lightweight Linux System Information Viewer"
+          pkgdesc="SysMon — Modern Linux system monitor with Apple HIG design and ChartPlus Sunburst disk usage analysis"
           arch=('x86_64')
-          url="https://magpiny.github.io/sysinfoviewer"
+          url="https://github.com/Magpiny/sysinfoviewer"
           license=('MIT')
+          provides=('sysmon')
+          conflicts=('sysmon')
           options=('!debug')
-          depends=('wxwidgets-gtk3' 'curl' 'alsa-lib' 'libdrm' 'hicolor-icon-theme')
-          optdepends=(
-            'upower: Battery vendor, model, serial and accurate time-remaining'
-            'pciutils: GPU name detection fallback'
-          )
-          makedepends=('cmake')
-
+          depends=('wxwidgets-gtk3' 'curl' 'alsa-lib' 'libdrm' 'pciutils' 'upower' 'util-linux')
+          makedepends=('cmake' 'gcc' 'git' 'pkgconf' 'boost')
           build() {
-            cd "\${startdir}/src_tree"
-            cmake -B build \
-              -DCMAKE_BUILD_TYPE=Release \
-              -DCMAKE_INSTALL_PREFIX=/usr \
-              -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -ffile-prefix-map=\${startdir}/src_tree=."
-            cmake --build build --parallel "\$(nproc)"
+            cd "\$srcdir/sysinfoviewer"
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DSYSMON_BUILD_TESTS=ON
+            cmake --build build -j"\$(nproc)"
           }
-
+          check() {
+            cd "\$srcdir/sysinfoviewer"
+            ctest --test-dir build --output-on-failure
+          }
           package() {
-            cd "\${startdir}/src_tree"
-            DESTDIR="\${pkgdir}" cmake --install build
-
-            if [ ! -f "\${pkgdir}/usr/bin/\${pkgname}" ]; then
-              bin_file=\$(find "\${pkgdir}/usr/bin" -maxdepth 1 -type f -executable | head -n 1)
-              test -n "\$bin_file"
-              mv "\$bin_file" "\${pkgdir}/usr/bin/\${pkgname}"
-            fi
-            strip --strip-unneeded "\${pkgdir}/usr/bin/\${pkgname}" 2>/dev/null || true
-            chmod 0755 "\${pkgdir}/usr/bin/\${pkgname}"
-
-            rm -f "\${pkgdir}/usr/share/applications/"*.desktop
-            install -d "\${pkgdir}/usr/share/applications"
-            cat > "\${pkgdir}/usr/share/applications/\${pkgname}.desktop" << DESKTOP_EOF
-          [Desktop Entry]
-          Name=${DISPLAY_NAME}
-          Comment=Lightweight Linux System Information Viewer
-          Exec=${APP_NAME}
-          Icon=${APP_NAME}
-          Terminal=false
-          Type=Application
-          Categories=Utility;System;
-          DESKTOP_EOF
-            chmod 0644 "\${pkgdir}/usr/share/applications/\${pkgname}.desktop"
-
-            rm -f "\${pkgdir}/usr/share/icons/hicolor/256x256/apps/"*.png
-            install -d "\${pkgdir}/usr/share/icons/hicolor/256x256/apps"
-            if [ -f "\${pkgname}.png" ]; then
-              install -m 0644 "\${pkgname}.png" "\${pkgdir}/usr/share/icons/hicolor/256x256/apps/\${pkgname}.png"
-            elif [ -f "sysinfoviewer.png" ]; then
-              install -m 0644 "sysinfoviewer.png" "\${pkgdir}/usr/share/icons/hicolor/256x256/apps/\${pkgname}.png"
-            elif [ -f "favicon" ]; then
-              install -m 0644 "favicon" "\${pkgdir}/usr/share/icons/hicolor/256x256/apps/\${pkgname}.png"
-            fi
-
-            if [ -f "LICENSE" ]; then
-              install -Dm644 "LICENSE" "\${pkgdir}/usr/share/licenses/\${pkgname}/LICENSE"
-            fi
+            cd "\$srcdir/sysinfoviewer"
+            DESTDIR="\$pkgdir" cmake --install build
           }
           EOF
-
-          chown -R builder:builder "$ARCHBUILD"
-          su - builder -c "cd '$ARCHBUILD' && PKGEXT='.pkg.tar.zst' makepkg -f --noconfirm"
-
+          chown -R builder:builder /tmp/archbuild
+          su - builder -c "cd /tmp/archbuild && makepkg --noconfirm --skipinteg --noextract"
           mkdir -p dist
-          cp "$ARCHBUILD"/*.pkg.tar.zst dist/
+          cp "/tmp/archbuild/sysinfoviewer-${PKGVER}-1-x86_64.pkg.tar.zst" "dist/sysmon-${PKGVER}-1-x86_64.pkg.tar.zst"
 
-          echo "=== Inspecting Arch package ==="
-          pacman -Qip dist/*.pkg.tar.zst
-          pacman -Qlp dist/*.pkg.tar.zst
+      - name: Verify Arch package install
+        run: |
+          pacman -U --noconfirm dist/sysmon-*.pkg.tar.zst
+          which sysmon
+          ! ldd /usr/bin/sysmon | grep -q "not found"
 
-      - name: Upload Arch package artifact
+      - name: Upload Arch artifact
         uses: actions/upload-artifact@v4
         with:
-          name: package-arch
+          name: sysmon-arch
           path: dist/*.pkg.tar.zst
-          if-no-files-found: error
-          retention-days: 14
 
-  # =========================================================================
-  # 4. Universal AppImage Build & Packaging (for distros outside Arch/Fedora/Ubuntu)
-  # =========================================================================
-  appimage:
-    name: Build & Package (Universal AppImage)
-    needs: prepare
-    runs-on: ubuntu-24.04
+  build-ubuntu:
+    name: Ubuntu / Debian (.deb)
+    needs: meta
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
     steps:
+      - name: Install toolchain and GTK3 dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git pkg-config software-properties-common \
+            gnupg gpg-agent xz-utils bzip2 dpkg-dev ninja-build \
+            libgtk-3-dev libcurl4-openssl-dev libasound2-dev libdrm-dev
+          add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          apt-get update
+          apt-get install -y --no-install-recommends g++-13 gcc-13
+          update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100
+          update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 100
+
+      - name: Install CMake ${{ env.CMAKE_VER }}
+        run: |
+          curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VER}/cmake-${CMAKE_VER}-linux-x86_64.tar.gz" \
+            | tar -xz -C /usr/local --strip-components=1
+          cmake --version
+
+      - name: Cache static wxWidgets & Boost headers
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /opt/wx-static
+            /opt/boost
+          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc13-builtin-v2
+
+      - name: Build static wxWidgets & install Boost headers
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/deps && cd /tmp/deps
+          curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
+          cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
+            -DwxBUILD_SHARED=OFF \
+            -DwxBUILD_TESTS=OFF \
+            -DwxUSE_WEBVIEW=OFF \
+            -DwxUSE_MEDIACTRL=OFF \
+            -DwxUSE_OPENGL=OFF \
+            -DwxUSE_LIBPNG=builtin \
+            -DwxUSE_LIBJPEG=builtin \
+            -DwxUSE_LIBTIFF=builtin \
+            -DwxUSE_EXPAT=builtin \
+            -DwxUSE_ZLIB=builtin
+          cmake --build wx-build -j"$(nproc)"
+          cmake --install wx-build
+
+          curl -fsSL "https://github.com/boostorg/boost/releases/download/boost-${BOOST_VER}/boost-${BOOST_VER}-cmake.tar.xz" | tar -xJ
+          cmake -S "boost-${BOOST_VER}" -B boost-build -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/opt/boost \
+            -DBOOST_INCLUDE_LIBRARIES="headers"
+          cmake --install boost-build
+          rm -rf /tmp/deps
+
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
 
-      - name: Cache apt packages
-        uses: awalsh128/cache-apt-pkgs-action@latest
-        with:
-          packages: build-essential cmake file wget libwxgtk3.2-dev libcurl4-openssl-dev libasound2-dev libdrm-dev upower
-          version: 1.2
-
-      - name: Install dependencies (AppImage)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential cmake file wget \
-            libwxgtk3.2-dev \
-            libcurl4-openssl-dev \
-            libasound2-dev \
-            libdrm-dev \
-            upower
-
-      - name: Configure and compile project
-        run: |
-          cmake -B "${{ env.BUILD_DIR }}" \
-            -DCMAKE_BUILD_TYPE="${{ env.CMAKE_BUILD_TYPE }}" \
-            -DCMAKE_INSTALL_PREFIX=/usr
-          cmake --build "${{ env.BUILD_DIR }}" --parallel "$(nproc)"
-
-      - name: Stage AppDir and build AppImage
+      - name: Build SysMon and create .deb
         env:
-          APP_NAME: ${{ needs.prepare.outputs.app_name }}
-          DISPLAY_NAME: ${{ needs.prepare.outputs.display_name }}
-          VERSION: ${{ needs.prepare.outputs.version }}
+          PKGVER: ${{ needs.meta.outputs.version }}
         run: |
-          rm -rf AppDir dist /tmp/appimg_meta
-          mkdir -p /tmp/appimg_meta
-          DESTDIR="$(pwd)/AppDir" cmake --install "${{ env.BUILD_DIR }}"
+          export PATH="/opt/wx-static/bin:${PATH}"
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DSYSMON_BUILD_TESTS=ON \
+            -DCMAKE_PREFIX_PATH="/opt/wx-static;/opt/boost" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+          cmake --build build -j"$(nproc)"
+          ctest --test-dir build --output-on-failure
 
-          if [ ! -f "AppDir/usr/bin/${APP_NAME}" ]; then
-            bin_file=$(find "AppDir/usr/bin" -maxdepth 1 -type f -executable | head -n 1)
-            test -n "$bin_file"
-            mv "$bin_file" "AppDir/usr/bin/${APP_NAME}"
-          fi
-          strip --strip-unneeded "AppDir/usr/bin/${APP_NAME}"
-          chmod 0755 "AppDir/usr/bin/${APP_NAME}"
-
-          rm -f "AppDir/usr/share/applications/"*.desktop
-          install -d "AppDir/usr/share/applications"
-          cat > "/tmp/appimg_meta/${APP_NAME}.desktop" << EOF
-          [Desktop Entry]
-          Name=${DISPLAY_NAME}
-          Comment=Lightweight Linux System Information Viewer
-          Exec=${APP_NAME}
-          Icon=${APP_NAME}
-          Terminal=false
-          Type=Application
-          Categories=Utility;System;
+          STAGE="/tmp/debstage"
+          rm -rf "$STAGE"
+          DESTDIR="$STAGE" cmake --install build
+          mkdir -p "$STAGE/DEBIAN"
+          cat > "$STAGE/DEBIAN/control" <<EOF
+          Package: sysmon
+          Version: ${PKGVER}
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Samuel Wanjare <wanjare@magpiny.dev>
+          Depends: libgtk-3-0t64 | libgtk-3-0, libcurl4t64 | libcurl4, libasound2t64 | libasound2, libdrm2, pciutils, upower, util-linux
+          Description: Modern Linux system monitor with Sunburst disk usage analysis
+           SysMon is a native C++23 system monitor built with wxWidgets and ChartPlus
+           featuring Apple HIG styling and interactive Sunburst disk usage charts.
           EOF
-          cp "/tmp/appimg_meta/${APP_NAME}.desktop" "AppDir/usr/share/applications/${APP_NAME}.desktop"
+          mkdir -p dist
+          dpkg-deb --build --root-owner-group "$STAGE" "dist/sysmon_${PKGVER}_amd64.deb"
 
-          rm -f "AppDir/usr/share/icons/hicolor/256x256/apps/"*.png
-          install -d "AppDir/usr/share/icons/hicolor/256x256/apps"
-          if [ -f "${APP_NAME}.png" ]; then
-            cp "${APP_NAME}.png" "/tmp/appimg_meta/${APP_NAME}.png"
-          elif [ -f "sysinfoviewer.png" ]; then
-            cp "sysinfoviewer.png" "/tmp/appimg_meta/${APP_NAME}.png"
-          elif [ -f "favicon" ]; then
-            cp "favicon" "/tmp/appimg_meta/${APP_NAME}.png"
-          fi
+      - name: Verify .deb install
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get install -y ./dist/sysmon_*.deb
+          which sysmon
+          ! ldd /usr/bin/sysmon | grep -q "not found"
 
-          ICON_FLAG=""
-          if [ -f "/tmp/appimg_meta/${APP_NAME}.png" ]; then
-            cp "/tmp/appimg_meta/${APP_NAME}.png" "AppDir/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
-            ICON_FLAG="-i /tmp/appimg_meta/${APP_NAME}.png"
-          fi
+      - name: Upload Ubuntu artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sysmon-ubuntu
+          path: dist/*.deb
 
-          cat > AppDir/AppRun << EOF
-          #!/bin/bash
-          SELF=\$(readlink -f "\$0")
-          APPDIR="\${SELF%/*}"
-          export LD_LIBRARY_PATH="\${APPDIR}/usr/lib:\${APPDIR}/usr/lib/x86_64-linux-gnu:\${LD_LIBRARY_PATH}"
-          export PATH="\${APPDIR}/usr/bin:\${PATH}"
-          exec "\${APPDIR}/usr/bin/${APP_NAME}" "\$@"
+  build-fedora:
+    name: Fedora / RHEL (.rpm)
+    needs: meta
+    runs-on: ubuntu-latest
+    container:
+      image: almalinux:9
+    steps:
+      - name: Install toolchain and GTK3 dependencies
+        run: |
+          dnf install -y epel-release dnf-plugins-core
+          dnf config-manager --set-enabled crb
+          dnf install -y \
+            gcc-toolset-13 git ninja-build pkgconf-pkg-config rpm-build curl tar xz bzip2 \
+            gtk3-devel libcurl-devel alsa-lib-devel libdrm-devel
+
+      - name: Install CMake ${{ env.CMAKE_VER }}
+        run: |
+          curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VER}/cmake-${CMAKE_VER}-linux-x86_64.tar.gz" \
+            | tar -xz -C /usr/local --strip-components=1
+          cmake --version
+
+      - name: Cache static wxWidgets & Boost headers
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /opt/wx-static
+            /opt/boost
+          key: alma9-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc13-builtin-v2
+
+      - name: Build static wxWidgets & install Boost headers
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          source /opt/rh/gcc-toolset-13/enable
+          mkdir -p /tmp/deps && cd /tmp/deps
+          curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
+          cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
+            -DwxBUILD_SHARED=OFF \
+            -DwxBUILD_TESTS=OFF \
+            -DwxUSE_WEBVIEW=OFF \
+            -DwxUSE_MEDIACTRL=OFF \
+            -DwxUSE_OPENGL=OFF \
+            -DwxUSE_LIBPNG=builtin \
+            -DwxUSE_LIBJPEG=builtin \
+            -DwxUSE_LIBTIFF=builtin \
+            -DwxUSE_EXPAT=builtin \
+            -DwxUSE_ZLIB=builtin
+          cmake --build wx-build -j"$(nproc)"
+          cmake --install wx-build
+
+          curl -fsSL "https://github.com/boostorg/boost/releases/download/boost-${BOOST_VER}/boost-${BOOST_VER}-cmake.tar.xz" | tar -xJ
+          cmake -S "boost-${BOOST_VER}" -B boost-build -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/opt/boost \
+            -DBOOST_INCLUDE_LIBRARIES="headers"
+          cmake --install boost-build
+          rm -rf /tmp/deps
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build SysMon and create .rpm
+        env:
+          PKGVER: ${{ needs.meta.outputs.version }}
+        run: |
+          source /opt/rh/gcc-toolset-13/enable
+          export PATH="/opt/wx-static/bin:${PATH}"
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DSYSMON_BUILD_TESTS=ON \
+            -DCMAKE_PREFIX_PATH="/opt/wx-static;/opt/boost"
+          cmake --build build -j"$(nproc)"
+          ctest --test-dir build --output-on-failure
+
+          mkdir -p ~/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cat > ~/rpmbuild/SPECS/sysmon.spec <<EOF
+          %global debug_package %{nil}
+
+          Name:           sysmon
+          Version:        ${PKGVER}
+          Release:        1%{?dist}
+          Summary:        Modern Linux system monitor with Sunburst disk usage analysis
+          License:        MIT
+          URL:            https://github.com/Magpiny/sysinfoviewer
+          Requires:       gtk3 libcurl alsa-lib libdrm pciutils upower util-linux
+
+          %description
+          SysMon is a native C++23 Linux system monitor built with wxWidgets and ChartPlus
+          featuring Apple HIG styling and interactive Sunburst disk usage charts.
+
+          %install
+          DESTDIR=%{buildroot} cmake --install "${GITHUB_WORKSPACE}/build"
+
+          %files
+          /usr/bin/sysmon
+          /usr/share/applications/sysmon.desktop
+          /usr/share/icons/hicolor/256x256/apps/sysmon.png
+          /usr/share/man/man1/sysmon.1*
+          /usr/share/licenses/sysmon/LICENSE
           EOF
-          chmod +x AppDir/AppRun
+          rpmbuild -bb ~/rpmbuild/SPECS/sysmon.spec
+          mkdir -p dist
+          cp ~/rpmbuild/RPMS/x86_64/sysmon-${PKGVER}-1*.rpm "dist/sysmon-${PKGVER}-1.x86_64.rpm"
 
-          export APPIMAGE_EXTRACT_AND_RUN=1
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O linuxdeploy
-          chmod +x linuxdeploy
+      - name: Verify .rpm install
+        run: |
+          dnf install -y dist/sysmon-*.rpm
+          which sysmon
+          ! ldd /usr/bin/sysmon | grep -q "not found"
 
-          export OUTPUT="${APP_NAME}-${VERSION}-x86_64.AppImage"
-          ./linuxdeploy --appdir AppDir -d "/tmp/appimg_meta/${APP_NAME}.desktop" ${ICON_FLAG} --output appimage
+      - name: Upload Fedora artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sysmon-fedora
+          path: dist/*.rpm
+
+  build-appimage:
+    name: Universal AppImage
+    needs: meta
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
+    steps:
+      - name: Install toolchain and dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl file git pkg-config software-properties-common \
+            gnupg gpg-agent xz-utils bzip2 ninja-build \
+            libgtk-3-dev libcurl4-openssl-dev libasound2-dev libdrm-dev
+          add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          apt-get update
+          apt-get install -y --no-install-recommends g++-13 gcc-13
+          update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100
+          update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 100
+
+      - name: Install CMake ${{ env.CMAKE_VER }}
+        run: |
+          curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VER}/cmake-${CMAKE_VER}-linux-x86_64.tar.gz" \
+            | tar -xz -C /usr/local --strip-components=1
+          cmake --version
+
+      - name: Cache static wxWidgets & Boost headers
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /opt/wx-static
+            /opt/boost
+          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc13-builtin-v2
+
+      - name: Build static wxWidgets & install Boost headers
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/deps && cd /tmp/deps
+          curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
+          cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
+            -DwxBUILD_SHARED=OFF \
+            -DwxBUILD_TESTS=OFF \
+            -DwxUSE_WEBVIEW=OFF \
+            -DwxUSE_MEDIACTRL=OFF \
+            -DwxUSE_OPENGL=OFF \
+            -DwxUSE_LIBPNG=builtin \
+            -DwxUSE_LIBJPEG=builtin \
+            -DwxUSE_LIBTIFF=builtin \
+            -DwxUSE_EXPAT=builtin \
+            -DwxUSE_ZLIB=builtin
+          cmake --build wx-build -j"$(nproc)"
+          cmake --install wx-build
+
+          curl -fsSL "https://github.com/boostorg/boost/releases/download/boost-${BOOST_VER}/boost-${BOOST_VER}-cmake.tar.xz" | tar -xJ
+          cmake -S "boost-${BOOST_VER}" -B boost-build -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/opt/boost \
+            -DBOOST_INCLUDE_LIBRARIES="headers"
+          cmake --install boost-build
+          rm -rf /tmp/deps
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build SysMon & package AppImage
+        env:
+          PKGVER: ${{ needs.meta.outputs.version }}
+        run: |
+          export PATH="/opt/wx-static/bin:${PATH}"
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DSYSMON_BUILD_TESTS=ON \
+            -DCMAKE_PREFIX_PATH="/opt/wx-static;/opt/boost" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+          cmake --build build -j"$(nproc)"
+          ctest --test-dir build --output-on-failure
+
+          rm -rf AppDir dist
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+          curl -fsSL -o /tmp/linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x /tmp/linuxdeploy-x86_64.AppImage
 
           mkdir -p dist
-          if [ -f "${OUTPUT}" ]; then
-            mv "${OUTPUT}" "dist/${OUTPUT}"
-          else
-            mv *.AppImage "dist/${APP_NAME}-${VERSION}-x86_64.AppImage"
-          fi
+          VERSION="${PKGVER}" APPIMAGE_EXTRACT_AND_RUN=1 /tmp/linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            --executable AppDir/usr/bin/sysmon \
+            --desktop-file AppDir/usr/share/applications/sysmon.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/sysmon.png \
+            --output appimage
+
+          OUT_APPIMAGE=$(ls -1 SysMon*.AppImage sysmon*.AppImage 2>/dev/null | head -n 1)
+          test -n "${OUT_APPIMAGE}"
+          mv "${OUT_APPIMAGE}" "dist/SysMon-${PKGVER}-x86_64.AppImage"
+          chmod +x "dist/SysMon-${PKGVER}-x86_64.AppImage"
+          ls -lh "dist/SysMon-${PKGVER}-x86_64.AppImage"
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
         with:
-          name: package-appimage
+          name: sysmon-appimage
           path: dist/*.AppImage
-          if-no-files-found: error
-          retention-days: 14
 
-  # =========================================================================
-  # 5. Cross-Distro Container Install & Launch Verification
-  # =========================================================================
-  verify-packages:
-    name: Verify Install & Runtime (Ubuntu, Debian, Fedora, Arch, AppImage)
-    needs: [prepare, build-ubuntu, build-fedora, build-arch, appimage]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all package artifacts
-        run: mkdir -p release_assets
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: package-deb
-          path: release_assets
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: package-rpm
-          path: release_assets
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: package-arch
-          path: release_assets
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: package-appimage
-          path: release_assets
-
-      - name: Verify .deb on Ubuntu 22.04, Ubuntu 24.04, and Debian 12
-        env:
-          APP_NAME: ${{ needs.prepare.outputs.app_name }}
-        run: |
-          for img in ubuntu:22.04 ubuntu:24.04 debian:bookworm; do
-            echo "=== Testing .deb on ${img} ==="
-            docker run --rm \
-              -e APP_NAME="$APP_NAME" \
-              -e IMG="$img" \
-              -e DEBIAN_FRONTEND=noninteractive \
-              -v "$PWD/release_assets:/assets:ro" \
-              "$img" bash -lc '
-                set -euo pipefail
-                apt-get update -qq
-                apt-get install -y -qq /assets/*.deb xvfb xauth libgl1-mesa-dri procps
-                command -v "$APP_NAME"
-                ldd "/usr/bin/$APP_NAME"
-                if ldd "/usr/bin/$APP_NAME" | grep -q "not found"; then
-                  echo "Missing shared libraries!"
-                  exit 1
-                fi
-                set +e
-                xvfb-run -a -s "-screen 0 1280x800x24" timeout 4s "/usr/bin/$APP_NAME" > /tmp/run.log 2>&1
-                rc=$?
-                set -e
-                cat /tmp/run.log || true
-                echo "Launch exit code on ${IMG}: $rc"
-                test "$rc" -eq 124
-              '
-          done
-
-      - name: Verify .rpm on Fedora (latest)
-        env:
-          APP_NAME: ${{ needs.prepare.outputs.app_name }}
-        run: |
-          echo "=== Testing .rpm on fedora:latest ==="
-          docker run --rm \
-            -e APP_NAME="$APP_NAME" \
-            -v "$PWD/release_assets:/assets:ro" \
-            fedora:latest bash -lc '
-              set -euo pipefail
-              dnf install -y -q /assets/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers procps-ng
-              command -v "$APP_NAME"
-              ldd "/usr/bin/$APP_NAME"
-              if ldd "/usr/bin/$APP_NAME" | grep -q "not found"; then
-                echo "Missing shared libraries!"
-                exit 1
-              fi
-              set +e
-              xvfb-run -a -s "-screen 0 1280x800x24" timeout 4s "/usr/bin/$APP_NAME" > /tmp/run.log 2>&1
-              rc=$?
-              set -e
-              cat /tmp/run.log || true
-              echo "Launch exit code on fedora:latest: $rc"
-              test "$rc" -eq 124
-            '
-
-      - name: Verify .pkg.tar.zst on Arch Linux (latest)
-        env:
-          APP_NAME: ${{ needs.prepare.outputs.app_name }}
-        run: |
-          echo "=== Testing .pkg.tar.zst on archlinux:latest ==="
-          docker run --rm \
-            -e APP_NAME="$APP_NAME" \
-            -v "$PWD/release_assets:/assets:ro" \
-            archlinux:latest bash -lc '
-              set -euo pipefail
-              pacman -Syu --noconfirm --needed xorg-server-xvfb mesa procps-ng
-              pacman -U --noconfirm /assets/*.pkg.tar.zst
-              command -v "$APP_NAME"
-              ldd "/usr/bin/$APP_NAME"
-              if ldd "/usr/bin/$APP_NAME" | grep -qE "not found|no version information|different size"; then
-                echo "Dynamic linker error detected!"
-                exit 1
-              fi
-              set +e
-              xvfb-run -a -s "-screen 0 1280x800x24" timeout 4s "/usr/bin/$APP_NAME" > /tmp/run.log 2>&1
-              rc=$?
-              set -e
-              cat /tmp/run.log || true
-              echo "Launch exit code on archlinux:latest: $rc"
-              test "$rc" -eq 124
-            '
-
-      - name: Verify AppImage runtime
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
-          appimg=$(realpath release_assets/*.AppImage | head -n 1)
-          chmod +x "$appimg"
-          rm -rf /tmp/appimg_test
-          mkdir -p /tmp/appimg_test
-          (cd /tmp/appimg_test && "$appimg" --appimage-extract >/dev/null)
-          set +e
-          xvfb-run -a -s "-screen 0 1280x800x24" timeout 4s /tmp/appimg_test/squashfs-root/AppRun > /tmp/appimg_run.log 2>&1
-          rc=$?
-          set -e
-          cat /tmp/appimg_run.log || true
-          echo "AppImage launch exit code: $rc"
-          test "$rc" -eq 124
-
-      - name: Generate SHA-256 Checksums
-        working-directory: release_assets
-        run: |
-          sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Upload verified packages bundle artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ needs.prepare.outputs.app_name }}-all-packages
-          path: release_assets/*
-          if-no-files-found: error
-          retention-days: 30
-
-  # =========================================================================
-  # 6. Publish to GitHub Releases (Tag Push Only)
-  # =========================================================================
   release:
-    name: Publish Release Packages
-    needs: [prepare, verify-packages]
-    if: startsWith(github.ref, 'refs/tags/') && needs.prepare.outputs.is_release == 'true'
+    name: Publish GitHub Release
+    needs: [ meta, build-arch, build-ubuntu, build-fedora, build-appimage ]
+    if: needs.meta.outputs.is_tag == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download verified release bundle
+      - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
-          name: ${{ needs.prepare.outputs.app_name }}-all-packages
-          path: release_assets
+          path: artifacts
+          merge-multiple: true
 
-      - name: Publish to GitHub Releases
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "${{ needs.prepare.outputs.display_name }} ${{ github.ref_name }}"
-          files: |
-            release_assets/*.deb
-            release_assets/*.rpm
-            release_assets/*.pkg.tar.zst
-            release_assets/*.AppImage
-            release_assets/SHA256SUMS.txt
-          draft: false
-          prerelease: ${{ needs.prepare.outputs.is_prerelease == 'true' }}
+          name: SysMon v${{ needs.meta.outputs.version }}
           generate_release_notes: true
+          files: artifacts/*
+
+  publish-aur:
+    name: Publish to AUR (sysinfoviewer)
+    needs: [ meta, release ]
+    if: needs.meta.outputs.is_tag == 'true'
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Check AUR secret
+        id: aur_check
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          if [[ -n "${AUR_SSH_PRIVATE_KEY}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "AUR_SSH_PRIVATE_KEY secret not set; skipping AUR publish."
+          fi
+
+      - name: Install tools
+        if: steps.aur_check.outputs.enabled == 'true'
+        run: pacman -Syu --noconfirm --needed base-devel git openssh
+
+      - name: Checkout repository
+        if: steps.aur_check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Push updated PKGBUILD and .SRCINFO to AUR
+        if: steps.aur_check.outputs.enabled == 'true'
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          PKGVER: ${{ needs.meta.outputs.version }}
+        run: |
+          useradd -m builder
+          mkdir -p /home/builder/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > /home/builder/.ssh/id_ed25519
+          chmod 600 /home/builder/.ssh/id_ed25519
+          ssh-keyscan -t ed25519,rsa aur.archlinux.org >> /home/builder/.ssh/known_hosts
+          chown -R builder:builder /home/builder/.ssh
+
+          su - builder -c "
+            git config --global user.name 'Magpiny Bot'
+            git config --global user.email 'wanjare@magpiny.dev'
+            git clone ssh://aur@aur.archlinux.org/sysinfoviewer.git /tmp/aur-repo
+            cp '${GITHUB_WORKSPACE}/PKGBUILD/PKGBUILD' /tmp/aur-repo/PKGBUILD
+            sed -i 's/^pkgver=.*/pkgver=${PKGVER}/' /tmp/aur-repo/PKGBUILD
+            cd /tmp/aur-repo
+            makepkg --printsrcinfo > .SRCINFO
+            git add PKGBUILD .SRCINFO
+            git diff --cached --quiet || (git commit -m 'Release SysMon v${PKGVER}' && git push origin master)
+          "
