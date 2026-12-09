@@ -7,6 +7,7 @@
 **Modern Linux System Monitor — Crafted in C++23 with Apple HIG Aesthetics & ChartPlus (`libwxchartplus`)**
 
 [![Version](https://img.shields.io/badge/version-1.0.0-0EA5E9?style=for-the-badge&labelColor=0B1F3A)](https://github.com/Magpiny/sysinfoviewer/releases)
+[![Docs](https://img.shields.io/badge/docs-live%20showcase-38BDF8?style=for-the-badge&labelColor=0B1F3A)](https://magpiny.github.io/sysinfoviewer/)
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-38BDF8?style=for-the-badge&labelColor=0B1F3A)](https://isocpp.org/)
 [![ChartPlus](https://img.shields.io/badge/charts-libwxchartplus-0EA5E9?style=for-the-badge&labelColor=0B1F3A)](https://github.com/Magpiny/chartplus)
 [![License](https://img.shields.io/badge/license-MIT-38BDF8?style=for-the-badge&labelColor=0B1F3A)](LICENSE)
@@ -22,6 +23,35 @@
 **SysMon** (`sysmon`) is a fast, native Linux system monitor designed around **Apple Human Interface Guidelines (HIG)** principles using a restrained **Navy Blue (`#0B1F3A`)**, **Light Blue (`#38BDF8` / `#0EA5E9`)**, and **Smoke White (`#F5F7FA`)** visual language.
 
 Every chart in SysMon — from real-time CPU/RAM/Disk doughnuts to rolling network throughput, per-core load bars, and the interactive multi-ring **Disk Usage Sunburst** — is rendered natively via **[ChartPlus (`libwxchartplus`)](https://github.com/Magpiny/chartplus)**.
+
+---
+
+## Showcase
+
+### 1. System Information (`Ctrl+1`)
+*Live CPU, Memory (Used / Cached / Free + Swap), Primary Storage doughnuts, OS identity with distro emblem, and Battery & Power telemetry.*
+
+![SysMon — System Information](assets/tab1.png)
+
+### 2. Processes (`Ctrl+2`)
+*Live searchable, sortable process table with application icons, auto-refresh, `SIGTERM` / `SIGKILL` controls, and CSV export.*
+
+![SysMon — Processes](assets/tab2.png)
+
+### 3. Disk Usage — Interactive Sunburst (`Ctrl+3`)
+*Multi-threaded C++23 background scanner (196.75 GB / 757k items scanned in ~529 ms) paired with a concentric ChartPlus Sunburst and drill-down breakdown.*
+
+![SysMon — Disk Usage Sunburst](assets/tab3.png)
+
+### 4. Miscellaneous Hardware & Telemetry (`Ctrl+4`)
+*Per-core CPU load bars, 60-second rolling network throughput, physical storage utilization, EDID display details, DMI motherboard/BIOS, and ALSA audio devices.*
+
+![SysMon — Miscellaneous Hardware & Telemetry](assets/tab4.png)
+
+### 5. Installed Applications (`Ctrl+5`)
+*Cross-distro package browser (`pacman`, `dpkg`, `rpm`) with instant search, clickable project URLs, and full package detail inspection.*
+
+![SysMon — Installed Applications](assets/tab5.png)
 
 ---
 
@@ -87,8 +117,8 @@ chmod +x SysMon-1.0.0-x86_64.AppImage
 ## Building from Source
 
 ### Prerequisites
-- C++23 compiler (`g++ >= 13` or `clang++ >= 17`)
-- `cmake >= 3.20`, `pkg-config`, `git`
+- C++23 compiler (`g++ >= 14` or `clang++ >= 18`)
+- `cmake >= 3.28` (`4.2+` for ChartPlus), `pkg-config`, `git`
 - `wxWidgets 3.2+` (`core`, `base`, `xrc`, `xml`)
 - `Boost` headers (`boost`) — required by `chartplus`
 - `libcurl`, `alsa-lib`, `libdrm`

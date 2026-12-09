@@ -122,9 +122,9 @@ jobs:
             libgtk-3-dev libcurl4-openssl-dev libasound2-dev libdrm-dev
           add-apt-repository -y ppa:ubuntu-toolchain-r/test
           apt-get update
-          apt-get install -y --no-install-recommends g++-13 gcc-13
-          update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100
-          update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 100
+          apt-get install -y --no-install-recommends g++-14 gcc-14
+          update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 100
+          update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-14 100
 
       - name: Install CMake ${{ env.CMAKE_VER }}
         run: |
@@ -139,7 +139,7 @@ jobs:
           path: |
             /opt/wx-static
             /opt/boost
-          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc13-builtin-v2
+          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v2
 
       - name: Build static wxWidgets & install Boost headers
         if: steps.deps-cache.outputs.cache-hit != 'true'
@@ -231,7 +231,7 @@ jobs:
           dnf install -y epel-release dnf-plugins-core
           dnf config-manager --set-enabled crb
           dnf install -y --allowerasing \
-            gcc-toolset-13 git ninja-build pkgconf-pkg-config rpm-build curl tar xz bzip2 \
+            gcc-toolset-14 git ninja-build pkgconf-pkg-config rpm-build curl tar xz bzip2 \
             gtk3-devel libcurl-devel alsa-lib-devel libdrm-devel
 
       - name: Install CMake ${{ env.CMAKE_VER }}
@@ -247,12 +247,12 @@ jobs:
           path: |
             /opt/wx-static
             /opt/boost
-          key: alma9-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc13-builtin-v2
+          key: alma9-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v2
 
       - name: Build static wxWidgets & install Boost headers
         if: steps.deps-cache.outputs.cache-hit != 'true'
         run: |
-          source /opt/rh/gcc-toolset-13/enable
+          source /opt/rh/gcc-toolset-14/enable
           mkdir -p /tmp/deps && cd /tmp/deps
           curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
           cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
@@ -286,7 +286,7 @@ jobs:
         env:
           PKGVER: ${{ needs.meta.outputs.version }}
         run: |
-          source /opt/rh/gcc-toolset-13/enable
+          source /opt/rh/gcc-toolset-14/enable
           export PATH="/opt/wx-static/bin:${PATH}"
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -355,9 +355,9 @@ jobs:
             libgtk-3-dev libcurl4-openssl-dev libasound2-dev libdrm-dev
           add-apt-repository -y ppa:ubuntu-toolchain-r/test
           apt-get update
-          apt-get install -y --no-install-recommends g++-13 gcc-13
-          update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 100
-          update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 100
+          apt-get install -y --no-install-recommends g++-14 gcc-14
+          update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 100
+          update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-14 100
 
       - name: Install CMake ${{ env.CMAKE_VER }}
         run: |
@@ -372,7 +372,7 @@ jobs:
           path: |
             /opt/wx-static
             /opt/boost
-          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc13-builtin-v2
+          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v2
 
       - name: Build static wxWidgets & install Boost headers
         if: steps.deps-cache.outputs.cache-hit != 'true'

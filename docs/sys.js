@@ -1,4 +1,53 @@
 (() => {
+  // Interactive Showcase Gallery (Tabs 1..5)
+  const showcaseTabs = document.querySelectorAll(".showcase-tab");
+  const showcaseSlides = document.querySelectorAll(".showcase-slide");
+  const showcaseThumbs = document.querySelectorAll(".showcase-thumb");
+  const showcaseTitle = document.getElementById("showcaseTitle");
+  const showcaseCounter = document.getElementById("showcaseCounter");
+  const showcasePrev = document.getElementById("showcasePrev");
+  const showcaseNext = document.getElementById("showcaseNext");
+  let activeSlide = 0;
+
+  function setShowcaseSlide(idx) {
+    if (!showcaseSlides.length) return;
+    const total = showcaseSlides.length;
+    activeSlide = ((idx % total) + total) % total;
+
+    showcaseSlides.forEach((slide, i) => {
+      slide.classList.toggle("active", i === activeSlide);
+    });
+    showcaseTabs.forEach((btn, i) => {
+      const isActive = i === activeSlide;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-selected", isActive ? "true" : "false");
+    });
+    showcaseThumbs.forEach((thumb, i) => {
+      thumb.classList.toggle("active", i === activeSlide);
+    });
+
+    const current = showcaseSlides[activeSlide];
+    if (showcaseTitle && current?.dataset.title) {
+      showcaseTitle.textContent = current.dataset.title;
+    }
+    if (showcaseCounter) {
+      showcaseCounter.textContent = `${activeSlide + 1} / ${total}`;
+    }
+  }
+
+  showcaseTabs.forEach((btn) => {
+    btn.addEventListener("click", () => setShowcaseSlide(Number(btn.dataset.slide)));
+  });
+  showcaseThumbs.forEach((thumb) => {
+    thumb.addEventListener("click", () => setShowcaseSlide(Number(thumb.dataset.slide)));
+  });
+  if (showcasePrev) {
+    showcasePrev.addEventListener("click", () => setShowcaseSlide(activeSlide - 1));
+  }
+  if (showcaseNext) {
+    showcaseNext.addEventListener("click", () => setShowcaseSlide(activeSlide + 1));
+  }
+
   // Interactive install tabs
   const tabs = document.querySelectorAll(".tab");
   const panels = document.querySelectorAll(".code-panel");
