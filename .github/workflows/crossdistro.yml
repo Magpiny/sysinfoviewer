@@ -148,6 +148,7 @@ jobs:
           curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
           cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_C_FLAGS="-DHAVE_UNISTD_H -Wno-error=implicit-function-declaration" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
             -DwxBUILD_SHARED=OFF \
@@ -257,6 +258,7 @@ jobs:
           curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
           cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_C_FLAGS="-DHAVE_UNISTD_H -Wno-error=implicit-function-declaration" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
             -DwxBUILD_SHARED=OFF \
@@ -381,6 +383,7 @@ jobs:
           curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
           cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_C_FLAGS="-DHAVE_UNISTD_H -Wno-error=implicit-function-declaration" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
             -DwxBUILD_SHARED=OFF \
