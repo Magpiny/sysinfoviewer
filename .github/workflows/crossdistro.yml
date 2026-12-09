@@ -139,7 +139,7 @@ jobs:
           path: |
             /opt/wx-static
             /opt/boost
-          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v2
+          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v3
 
       - name: Build static wxWidgets & install Boost headers
         if: steps.deps-cache.outputs.cache-hit != 'true'
@@ -169,6 +169,12 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/opt/boost \
             -DBOOST_INCLUDE_LIBRARIES="headers"
           cmake --install boost-build
+          find "boost-${BOOST_VER}/libs" -maxdepth 3 -type d -name include -exec sh -c 'cp -a "$1/." /opt/boost/include/' _ {} \;
+          test -f /opt/boost/include/boost/math/statistics/univariate_statistics.hpp
+          test -f /opt/boost/include/boost/lockfree/spsc_queue.hpp
+          test -f /opt/boost/include/boost/geometry/geometries/point_xy.hpp
+          test -f /opt/boost/include/boost/accumulators/accumulators.hpp
+          test -f /opt/boost/include/boost/crc.hpp
           rm -rf /tmp/deps
 
       - name: Checkout repository
@@ -248,7 +254,7 @@ jobs:
           path: |
             /opt/wx-static
             /opt/boost
-          key: alma9-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v2
+          key: alma9-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v3
 
       - name: Build static wxWidgets & install Boost headers
         if: steps.deps-cache.outputs.cache-hit != 'true'
@@ -279,6 +285,12 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/opt/boost \
             -DBOOST_INCLUDE_LIBRARIES="headers"
           cmake --install boost-build
+          find "boost-${BOOST_VER}/libs" -maxdepth 3 -type d -name include -exec sh -c 'cp -a "$1/." /opt/boost/include/' _ {} \;
+          test -f /opt/boost/include/boost/math/statistics/univariate_statistics.hpp
+          test -f /opt/boost/include/boost/lockfree/spsc_queue.hpp
+          test -f /opt/boost/include/boost/geometry/geometries/point_xy.hpp
+          test -f /opt/boost/include/boost/accumulators/accumulators.hpp
+          test -f /opt/boost/include/boost/crc.hpp
           rm -rf /tmp/deps
 
       - name: Checkout repository
@@ -374,7 +386,7 @@ jobs:
           path: |
             /opt/wx-static
             /opt/boost
-          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v2
+          key: ubuntu22-wx${{ env.WX_VER }}-boost${{ env.BOOST_VER }}-gcc14-builtin-v3
 
       - name: Build static wxWidgets & install Boost headers
         if: steps.deps-cache.outputs.cache-hit != 'true'
@@ -404,6 +416,12 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/opt/boost \
             -DBOOST_INCLUDE_LIBRARIES="headers"
           cmake --install boost-build
+          find "boost-${BOOST_VER}/libs" -maxdepth 3 -type d -name include -exec sh -c 'cp -a "$1/." /opt/boost/include/' _ {} \;
+          test -f /opt/boost/include/boost/math/statistics/univariate_statistics.hpp
+          test -f /opt/boost/include/boost/lockfree/spsc_queue.hpp
+          test -f /opt/boost/include/boost/geometry/geometries/point_xy.hpp
+          test -f /opt/boost/include/boost/accumulators/accumulators.hpp
+          test -f /opt/boost/include/boost/crc.hpp
           rm -rf /tmp/deps
 
       - name: Checkout repository
