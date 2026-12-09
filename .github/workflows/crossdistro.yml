@@ -147,6 +147,7 @@ jobs:
           mkdir -p /tmp/deps && cd /tmp/deps
           curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
           cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
             -DwxBUILD_SHARED=OFF \
@@ -229,7 +230,7 @@ jobs:
         run: |
           dnf install -y epel-release dnf-plugins-core
           dnf config-manager --set-enabled crb
-          dnf install -y \
+          dnf install -y --allowerasing \
             gcc-toolset-13 git ninja-build pkgconf-pkg-config rpm-build curl tar xz bzip2 \
             gtk3-devel libcurl-devel alsa-lib-devel libdrm-devel
 
@@ -255,6 +256,7 @@ jobs:
           mkdir -p /tmp/deps && cd /tmp/deps
           curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
           cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
             -DwxBUILD_SHARED=OFF \
@@ -378,6 +380,7 @@ jobs:
           mkdir -p /tmp/deps && cd /tmp/deps
           curl -fsSL "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VER}/wxWidgets-${WX_VER}.tar.bz2" | tar -xj
           cmake -S "wxWidgets-${WX_VER}" -B wx-build -G Ninja \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/opt/wx-static \
             -DwxBUILD_SHARED=OFF \
