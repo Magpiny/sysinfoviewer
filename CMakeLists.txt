@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(sysmon VERSION 1.0.0 LANGUAGES CXX)
+project(sysmon VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,6 +59,7 @@ find_package(CURL REQUIRED)
 find_package(ALSA REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DRM REQUIRED IMPORTED_TARGET libdrm)
+pkg_check_modules(GTK3 IMPORTED_TARGET gtk+-3.0)
 
 # ==============================================================================
 # SysMon Core Telemetry Library (shared by app + test suite)
@@ -98,6 +99,10 @@ target_link_libraries(sysmon PRIVATE
     sysmon_core
     chartplus::wx
 )
+if(TARGET PkgConfig::GTK3)
+    target_link_libraries(sysmon PRIVATE PkgConfig::GTK3)
+    target_compile_definitions(sysmon PRIVATE SYSMON_HAVE_GTK3=1)
+endif()
 
 target_compile_options(sysmon PRIVATE -Wall -Wextra)
 
@@ -137,6 +142,13 @@ install(FILES assets/sysmon.png
     DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/256x256/apps
     RENAME sysmon.png
 )
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/sysmon.svg")
+    install(FILES assets/sysmon.svg
+        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps
+        RENAME sysmon.svg
+    )
+endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/docs/sysmon.1")
     install(FILES docs/sysmon.1

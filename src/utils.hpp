@@ -18,10 +18,13 @@ namespace sysmon::utils {
 [[nodiscard]] wxString FormatRateKB(double kb_per_sec);
 [[nodiscard]] wxString FormatUptime(long uptime_seconds);
 
-// Resolves assets/sysmon.png from dev tree, binary dir, or /usr/share/icons
+// Resolves sysmon.svg (preferred on Linux Wayland/X11) or sysmon.png / sysmon.ico
 [[nodiscard]] wxString FindAppIconPath();
 
-// Loads an image and clips it cleanly into a circle with anti-aliased alpha
+// Ensures user-level desktop/icon registration for Wayland compositors when running uninstalled
+void EnsureWaylandDesktopIcon();
+
+// Loads an image (SVG/PNG/ICO) and clips it cleanly into a circle with anti-aliased alpha
 [[nodiscard]] wxBitmap LoadCircularBitmap(const wxString &path, int diameter_px);
 [[nodiscard]] wxIcon LoadAppIcon();
 [[nodiscard]] wxIconBundle LoadAppIconBundle();

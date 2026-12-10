@@ -58,23 +58,23 @@ std::string ExtractBasename(std::string_view token) {
     return ToLowerAscii(std::string(token));
 }
 
-wxBitmap LoadIconBitmapFromPath(const std::string &path) {
-    if (path.empty()) {
+wxBitmap LoadIconBitmapFromPath(const std::string &path, int size_px = kIconSize) {
+    if (path.empty() || size_px <= 0) {
         return wxNullBitmap;
     }
     wxLogNull no_log;
     if (path.ends_with(".svg")) {
-        auto bundle = wxBitmapBundle::FromSVGFile(wxString::FromUTF8(path),
-                                                  wxSize(kIconSize, kIconSize));
+        auto bundle =
+            wxBitmapBundle::FromSVGFile(wxString::FromUTF8(path), wxSize(size_px, size_px));
         if (bundle.IsOk()) {
-            return bundle.GetBitmap(wxSize(kIconSize, kIconSize));
+            return bundle.GetBitmap(wxSize(size_px, size_px));
         }
         return wxNullBitmap;
     }
     wxImage img;
     if (img.LoadFile(wxString::FromUTF8(path)) && img.IsOk()) {
-        if (img.GetWidth() != kIconSize || img.GetHeight() != kIconSize) {
-            img.Rescale(kIconSize, kIconSize, wxIMAGE_QUALITY_HIGH);
+        if (img.GetWidth() != size_px || img.GetHeight() != size_px) {
+            img.Rescale(size_px, size_px, wxIMAGE_QUALITY_HIGH);
         }
         return wxBitmap(img);
     }
@@ -96,8 +96,8 @@ std::string ExtractParentDirName(std::string_view full_path) {
     return ToLowerAscii(std::string(dir));
 }
 
-wxBitmap MakeFallbackMonogram(const std::string &name) {
-    wxBitmap bmp(kIconSize, kIconSize, 32);
+wxBitmap MakeFallbackMonogram(const std::string &name, int size_px = kIconSize) {
+    wxBitmap bmp(size_px, size_px, 32);
     bmp.UseAlpha();
     wxMemoryDC dc(bmp);
     dc.SetBackground(*wxTRANSPARENT_BRUSH);
@@ -118,14 +118,16 @@ wxBitmap MakeFallbackMonogram(const std::string &name) {
         gc->SetAntialiasMode(wxANTIALIAS_DEFAULT);
         gc->SetBrush(wxBrush(fill));
         gc->SetPen(*wxTRANSPARENT_PEN);
-        gc->DrawEllipse(1.0, 1.0, kIconSize - 2.0, kIconSize - 2.0);
+        const double pad = std::max(1.0, size_px * 0.04);
+        gc->DrawEllipse(pad, pad, size_px - 2.0 * pad, size_px - 2.0 * pad);
 
         const char ch = !name.empty() ? static_cast<char>(std::toupper(static_cast<unsigned char>(name[0]))) : '?';
         const wxString letter(ch);
-        gc->SetFont(wxFont(wxFontInfo(9).Bold().Family(wxFONTFAMILY_SWISS)), *wxWHITE);
+        const int font_pt = std::max(9, static_cast<int>(std::round(size_px * 0.42)));
+        gc->SetFont(wxFont(wxFontInfo(font_pt).Bold().Family(wxFONTFAMILY_SWISS)), *wxWHITE);
         double tw = 0.0, th = 0.0;
         gc->GetTextExtent(letter, &tw, &th);
-        gc->DrawText(letter, (kIconSize - tw) * 0.5, (kIconSize - th) * 0.5);
+        gc->DrawText(letter, (size_px - tw) * 0.5, (size_px - th) * 0.5);
         delete gc;
     }
     dc.SelectObject(wxNullBitmap);
@@ -290,18 +292,14 @@ void ProcessesPanel::IndexDesktopEntries() {
     }
 }
 
-int ProcessesPanel::ResolveProcessIcon(const wxString &proc_name, const wxString &command) {
+std::string ProcessesPanel::ResolveProcessIconPath(const wxString &proc_name,
+                                                   const wxString &command) const {
     const std::string key = ToLowerAscii(proc_name.ToStdString());
     const std::string cmd_str = command.ToStdString();
     const std::size_t sp = cmd_str.find(' ');
     const std::string first_tok = (sp == std::string::npos) ? cmd_str : cmd_str.substr(0, sp);
     const std::string cmd_base = ExtractBasename(first_tok);
     const std::string parent_dir = ExtractParentDirName(first_tok);
-
-    const std::string cache_key = key + "|" + parent_dir;
-    if (auto it = m_icon_idx_cache.find(cache_key); it != m_icon_idx_cache.end()) {
-        return it->second;
-    }
 
     auto strip_suffix = [](const std::string &s) -> std::string {
         static const std::array<std::string, 7> kSuf = {
@@ -363,11 +361,12 @@ int ProcessesPanel::ResolveProcessIcon(const wxString &proc_name, const wxString
         }
     }
 
-    // 3. Check executable's own install directory (e.g. /opt/brave-origin/product_logo_48.png)
+    // 3. Check executable's own install directory (e.g. /opt/brave-origin/product_logo_128.png)
     if (resolved_path.empty() && !first_tok.empty() && first_tok.front() == '/') {
         const std::filesystem::path exe_dir = std::filesystem::path(first_tok).parent_path();
-        for (const char *local_icon : {"product_logo_48.png", "product_logo_64.png",
-                                       "product_logo_32.png", "icon.png", "app.png"}) {
+        for (const char *local_icon :
+             {"product_logo_128.png", "product_logo_64.png", "product_logo_48.png",
+              "product_logo_32.png", "icon.png", "app.png"}) {
             const auto p = exe_dir / local_icon;
             if (std::filesystem::is_regular_file(p, ec)) {
                 resolved_path = p.string();
@@ -375,15 +374,41 @@ int ProcessesPanel::ResolveProcessIcon(const wxString &proc_name, const wxString
             }
         }
     }
+    return resolved_path;
+}
 
-    wxBitmap bmp = LoadIconBitmapFromPath(resolved_path);
+int ProcessesPanel::ResolveProcessIcon(const wxString &proc_name, const wxString &command) {
+    const std::string key = ToLowerAscii(proc_name.ToStdString());
+    const std::string cmd_str = command.ToStdString();
+    const std::size_t sp = cmd_str.find(' ');
+    const std::string first_tok = (sp == std::string::npos) ? cmd_str : cmd_str.substr(0, sp);
+    const std::string parent_dir = ExtractParentDirName(first_tok);
+
+    const std::string cache_key = key + "|" + parent_dir;
+    if (auto it = m_icon_idx_cache.find(cache_key); it != m_icon_idx_cache.end()) {
+        return it->second;
+    }
+
+    const std::string resolved_path = ResolveProcessIconPath(proc_name, command);
+    wxBitmap bmp = LoadIconBitmapFromPath(resolved_path, kIconSize);
     if (!bmp.IsOk()) {
-        bmp = MakeFallbackMonogram(key);
+        bmp = MakeFallbackMonogram(key, kIconSize);
     }
 
     const int idx = m_icons->Add(bmp);
     m_icon_idx_cache.emplace(cache_key, idx);
     return idx;
+}
+
+wxBitmap ProcessesPanel::ResolveProcessDialogLogo(const wxString &proc_name,
+                                                  const wxString &command) const {
+    constexpr int kDialogLogoSize = 68;
+    const std::string resolved_path = ResolveProcessIconPath(proc_name, command);
+    wxBitmap bmp = LoadIconBitmapFromPath(resolved_path, kDialogLogoSize);
+    if (!bmp.IsOk()) {
+        bmp = MakeFallbackMonogram(ToLowerAscii(proc_name.ToStdString()), kDialogLogoSize);
+    }
+    return bmp;
 }
 
 void ProcessesPanel::BuildUi() {
@@ -620,17 +645,25 @@ void ProcessesPanel::ShowSelectedDetails() {
         return;
     }
     const auto &p = m_filtered_procs[static_cast<std::size_t>(sel)];
-    wxString info;
-    info << "Process:   " << p.name << "\n"
-         << "PID:       " << p.pid << "\n"
-         << "User:      " << p.user << "\n"
-         << wxString::Format("CPU Usage: %.1f%%\n", p.cpu_pct)
-         << wxString::Format("RAM Usage: %.1f%% (%s)\n", p.ram_pct,
-                             utils::FormatBytesFromKiB(p.rss_kib))
-         << "CPU Time:  " << p.cpu_time << "\n\n"
-         << "Command:\n"
-         << p.command;
-    wxMessageBox(info, "Process Details", wxOK | wxICON_INFORMATION, this);
+    const wxString dot = wxString::FromUTF8("  \xE2\x80\xA2  ");
+    const wxString subtitle = wxString::Format("PID %ld", p.pid) + dot + "User: " + p.user + dot +
+                              utils::FormatBytesFromKiB(p.rss_kib);
+
+    const std::vector<theme::DetailRow> rows = {
+        {"Process ID", wxString::Format("%ld", p.pid), false},
+        {"User", p.user, false},
+        {"CPU Usage", wxString::Format("%.1f%%", p.cpu_pct), false},
+        {"Memory Usage",
+         wxString::Format("%.1f%% (%s)", p.ram_pct, utils::FormatBytesFromKiB(p.rss_kib)), false},
+        {"CPU Time", p.cpu_time, false},
+    };
+    const std::vector<theme::DetailBlock> blocks = {
+        {"Command Line", p.command, true},
+    };
+
+    const wxBitmap app_logo = ResolveProcessDialogLogo(p.name, p.command);
+    theme::ShowDetailDialog(this, "Process Details - " + p.name, p.name, subtitle, rows, blocks,
+                            app_logo);
 }
 
 void ProcessesPanel::OnItemActivated(wxListEvent &) {

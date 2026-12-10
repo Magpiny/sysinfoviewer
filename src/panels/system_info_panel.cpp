@@ -114,7 +114,8 @@ void SystemInfoPanel::BuildUi() {
     top_row->Add(mem_card, 1, wxEXPAND | wxRIGHT, 14);
 
     // Primary Disk Card
-    auto *disk_card = new theme::HigCardPanel(m_scroll, "Primary Storage", "Root volume & drive");
+    auto *disk_card =
+        new theme::HigCardPanel(m_scroll, "Primary Storage", "Whole drive capacity & usage");
     m_cards.push_back(disk_card);
     m_disk_chart = MakeDoughnutChart("DISK");
     m_disk_ctrl = new wxChartPlusCtrl(disk_card, wxID_ANY, wxDefaultPosition, wxSize(180, 210),
@@ -360,15 +361,16 @@ void SystemInfoPanel::UpdateDiskMetrics() {
         {"Free", avail, p.chart_track, false, true},
     }};
     (void)m_disk_chart->SetSlices(disk_slices);
-    m_disk_chart->SetCenterLabels(FormatPct(disk.used_pct), "ROOT");
+    m_disk_chart->SetCenterLabels(FormatPct(disk.used_pct), "DISK");
     m_disk_ctrl->RefreshChart();
 
+    const std::string device_label =
+        disk.vendor.empty() ? disk.model : (disk.vendor + " " + disk.model);
     wxString disk_text;
-    disk_text << "Device: " << wxString::FromUTF8(disk.vendor) << " "
-              << wxString::FromUTF8(disk.model) << "\n"
+    disk_text << "Device: " << wxString::FromUTF8(device_label) << "\n"
               << "Capacity: " << utils::FormatBytes(disk.capacity_bytes) << " ("
               << wxString::FromUTF8(disk.disk_name) << ")\n"
-              << "Root (/): " << utils::FormatBytes(disk.used_bytes) << " used, "
+              << "Disk Usage: " << utils::FormatBytes(disk.used_bytes) << " used, "
               << utils::FormatBytes(disk.free_bytes) << " free";
     m_disk_detail->SetLabel(disk_text);
 }

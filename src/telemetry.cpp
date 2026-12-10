@@ -354,6 +354,43 @@ PrimaryDiskSnapshot ReadPrimaryDiskSnapshot() {
             leaf = leaf.substr(5);
         }
         snap.disk_name = ResolveParentDiskName(leaf);
+    }
+
+    // Prefer whole-disk telemetry across all partitions/subvolumes on the primary physical drive
+    const auto drives = ReadStorageDevices();
+    const StorageDeviceInfo *chosen = nullptr;
+    for (const auto &d : drives) {
+        if (!snap.disk_name.empty() && d.name == snap.disk_name) {
+            chosen = &d;
+            break;
+        }
+    }
+    if (!chosen) {
+        for (const auto &d : drives) {
+            if (std::find(d.mount_points.begin(), d.mount_points.end(), "/") !=
+                d.mount_points.end()) {
+                chosen = &d;
+                break;
+            }
+        }
+    }
+    if (!chosen && !drives.empty()) {
+        chosen = &drives.front();
+    }
+
+    if (chosen && chosen->total_bytes > 0) {
+        snap.disk_name = chosen->name;
+        snap.vendor = chosen->vendor;
+        snap.model = chosen->model;
+        snap.capacity_bytes = chosen->total_bytes;
+        snap.used_bytes = chosen->used_bytes;
+        snap.free_bytes = chosen->free_bytes;
+        snap.used_pct = chosen->used_pct;
+        return snap;
+    }
+
+    // Fallback: sysfs + root statvfs (e.g. minimal containers without lsblk disks)
+    if (!snap.disk_name.empty()) {
         const std::string base = "/sys/block/" + snap.disk_name;
         snap.vendor = utils::ReadFirstLine(base + "/device/vendor");
         snap.model = utils::ReadFirstLine(base + "/device/model");

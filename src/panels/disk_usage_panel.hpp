@@ -3,8 +3,6 @@
 #include "telemetry.hpp"
 #include "theme.hpp"
 
-#include <chartplus/kernel/chart_sunburst.hpp>
-#include <chartplus/ui/wx/chartplus_wx.hpp>
 #include <wx/button.h>
 #include <wx/choice.h>
 #include <wx/listctrl.h>
@@ -19,6 +17,8 @@
 #include <vector>
 
 namespace sysmon::panels {
+
+class InteractiveSunburstCtrl;
 
 class DiskUsagePanel final : public wxPanel {
 public:
@@ -53,9 +53,9 @@ private:
     wxButton *m_btn_cancel{nullptr};
     wxStaticText *m_status_lbl{nullptr};
     wxStaticText *m_kpi_lbl{nullptr};
+    wxStaticText *m_selection_lbl{nullptr};
 
-    wxChartPlusCtrl *m_sunburst_ctrl{nullptr};
-    std::shared_ptr<chartplus::kernel::ChartSunburst> m_sunburst_chart;
+    InteractiveSunburstCtrl *m_sunburst_ctrl{nullptr};
     wxListCtrl *m_list{nullptr};
 
     std::vector<telemetry::MountPointInfo> m_mounts;

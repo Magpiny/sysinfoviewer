@@ -29,7 +29,9 @@ private:
     void BuildUi();
     void IndexDesktopEntries();
     void IndexSystemIcons();
+    std::string ResolveProcessIconPath(const wxString &proc_name, const wxString &command) const;
     int ResolveProcessIcon(const wxString &proc_name, const wxString &command);
+    wxBitmap ResolveProcessDialogLogo(const wxString &proc_name, const wxString &command) const;
     void PopulateTable();
     void SortData();
     void SendSignalToSelected(int sig, const wxString &action_label);

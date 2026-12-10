@@ -1,45 +1,46 @@
-.TH SYSMON 1 "December 2026" "SysMon 1.0.0" "User Commands"
+.TH SYSMON 1 "December 2026" "SysMon 1.1" "User Commands"
 .SH NAME
-sysmon \- modern Linux system monitor with Sunburst disk usage analysis
+sysmon \- clean, fast Linux system monitor with visual disk usage analysis
 .SH SYNOPSIS
 .B sysmon
 .SH DESCRIPTION
 .B SysMon
-is a native Linux system monitoring application built in C++23 with wxWidgets
-and ChartPlus (libwxchartplus). It provides real-time telemetry across five
-Apple HIG-inspired views:
+is a clean, fast Linux system monitor designed to help you understand your
+computer at a glance across five focused views:
 .TP
 .B System Information (Ctrl+1)
-Live CPU, Memory/Swap, and Primary Storage doughnut charts, plus OS, uptime,
-and Battery & Power diagnostics.
+Live processor, memory, and whole-drive storage gauges, plus operating system
+details, uptime, and laptop battery health.
 .TP
 .B Processes (Ctrl+2)
-Searchable, sortable process table with SIGTERM/SIGKILL management, detail
-inspection, and CSV export.
+Searchable, sortable list of running apps with icons, safe close and force-quit
+actions, app detail cards, and CSV export.
 .TP
 .B Disk Usage (Ctrl+3)
-Interactive multi-ring ChartPlus Sunburst visualization of disk usage across
-mounted partitions and directories, with non-blocking background scanning and
-folder drill-down.
+Interactive multi-ring visual map of folder and drive usage with fast
+background scanning, click inspection, and double-click drill-down.
 .TP
 .B Miscellaneous Info (Ctrl+4)
-Live 60-second rolling network throughput chart, display EDID diagnostics,
-storage utilization bars, per-core CPU bars, GPU info, ALSA audio devices,
-and DMI motherboard/BIOS metadata.
+Live network speed chart, per-core processor load, connected storage drives,
+display details, graphics info, audio outputs, and motherboard/BIOS details.
 .TP
 .B Installed Applications (Ctrl+5)
-Cross-distro package inspector supporting pacman, dpkg, and rpm.
+Searchable browser of installed software with detail dialogs and clickable
+project homepages.
 .SH SHORTCUTS
 .TP
 .B Ctrl+1 .. Ctrl+5
-Switch between monitor tabs.
+Switch between the five views.
+.TP
+.B Ctrl+T
+Toggle between Dark Mode and Light Mode.
 .TP
 .B F5
-Refresh all telemetry panels.
+Refresh all views.
 .TP
 .B Ctrl+Q
 Quit SysMon.
 .SH AUTHOR
-Samuel Wanjare (Magpiny) <https://github.com/Magpiny/sysinfoviewer>
+Samuel Wanjare (Magpiny) <https://github.com/Magpiny/sysmon>
 .SH LICENSE
 MIT License.

@@ -1,16 +1,26 @@
 #pragma once
 
+#include "utils.hpp"
+
 #include <chartplus/kernel/theme.hpp>
 #include <chartplus/render/draw_commands.hpp>
+#include <wx/button.h>
+#include <wx/clipbrd.h>
 #include <wx/dcbuffer.h>
+#include <wx/dialog.h>
 #include <wx/graphics.h>
+#include <wx/hyperlink.h>
 #include <wx/panel.h>
+#include <wx/scrolwin.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
+#include <wx/statbmp.h>
 #include <wx/stattext.h>
 #include <wx/wx.h>
 
 #include <array>
+#include <utility>
+#include <vector>
 
 namespace sysmon::theme {
 
@@ -283,5 +293,170 @@ private:
     wxStaticText *m_title{nullptr};
     wxStaticText *m_subtitle{nullptr};
 };
+
+// ============================================================================
+// Branded Apple-HIG Detail Popup Dialog (Centered SysMon Logo + Themed Cards)
+// ============================================================================
+struct DetailRow {
+    wxString label;
+    wxString value;
+    bool is_url{false};
+};
+
+struct DetailBlock {
+    wxString heading;
+    wxString body;
+    bool monospace{false};
+};
+
+inline void ShowDetailDialog(wxWindow *parent, const wxString &window_title,
+                             const wxString &heading, const wxString &subtitle,
+                             const std::vector<DetailRow> &rows,
+                             const std::vector<DetailBlock> &blocks,
+                             const wxBitmap &custom_logo = wxNullBitmap) {
+    const auto &pal = Current();
+
+    wxDialog dlg(parent, wxID_ANY, window_title, wxDefaultPosition, wxSize(560, 520),
+                 wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+    dlg.SetMinSize(wxSize(460, 380));
+    dlg.SetBackgroundColour(pal.canvas_bg);
+    if (wxIconBundle bundle = utils::LoadAppIconBundle(); !bundle.IsEmpty()) {
+        dlg.SetIcons(bundle);
+    }
+
+    auto *root = new wxBoxSizer(wxVERTICAL);
+
+    // Centered Branded Header with Custom App Logo (or SysMon Logo fallback)
+    auto *hero = new wxBoxSizer(wxVERTICAL);
+    wxBitmap logo = custom_logo;
+    if (!logo.IsOk()) {
+        const wxString icon_path = utils::FindAppIconPath();
+        if (!icon_path.IsEmpty()) {
+            logo = utils::LoadCircularBitmap(icon_path, 68);
+        }
+    }
+    if (logo.IsOk()) {
+        auto *logo_bmp = new wxStaticBitmap(&dlg, wxID_ANY, logo);
+        hero->Add(logo_bmp, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, 10);
+    }
+
+    auto *title_lbl = new wxStaticText(&dlg, wxID_ANY, wxEmptyString);
+    title_lbl->SetLabelText(heading);
+    title_lbl->SetFont(FontTitle(16));
+    title_lbl->SetForegroundColour(pal.text_primary);
+    hero->Add(title_lbl, 0, wxALIGN_CENTER_HORIZONTAL);
+
+    if (!subtitle.IsEmpty()) {
+        auto *sub_lbl = new wxStaticText(&dlg, wxID_ANY, wxEmptyString);
+        sub_lbl->SetLabelText(subtitle);
+        sub_lbl->SetFont(FontCaption(10));
+        sub_lbl->SetForegroundColour(pal.accent);
+        hero->Add(sub_lbl, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, 4);
+    }
+    root->Add(hero, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, 22);
+    root->AddSpacer(14);
+
+    // Scrollable Content Area
+    auto *scroll = new wxScrolledWindow(&dlg, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                        wxVSCROLL | wxBORDER_NONE);
+    scroll->SetBackgroundColour(pal.canvas_bg);
+    scroll->SetScrollRate(0, 16);
+    auto *scroll_sizer = new wxBoxSizer(wxVERTICAL);
+
+    // Metadata Key-Value Card
+    if (!rows.empty()) {
+        auto *meta_card = new HigCardPanel(scroll);
+        auto *grid = new wxFlexGridSizer(2, 8, 18);
+        grid->AddGrowableCol(1, 1);
+
+        for (const auto &row : rows) {
+            if (row.value.IsEmpty()) {
+                continue;
+            }
+            auto *k = new wxStaticText(meta_card, wxID_ANY, wxEmptyString);
+            k->SetLabelText(row.label);
+            k->SetFont(FontSection(10));
+            k->SetForegroundColour(pal.text_muted);
+            grid->Add(k, 0, wxALIGN_TOP);
+
+            if (row.is_url &&
+                (row.value.StartsWith("http://") || row.value.StartsWith("https://"))) {
+                auto *link = new wxHyperlinkCtrl(meta_card, wxID_ANY, row.value, row.value);
+                link->SetFont(FontBody(10));
+                link->SetBackgroundColour(pal.card_bg);
+                link->SetNormalColour(pal.accent);
+                link->SetHoverColour(pal.accent_soft);
+                link->SetVisitedColour(pal.accent);
+                grid->Add(link, 1, wxEXPAND);
+            } else {
+                auto *v = new wxStaticText(meta_card, wxID_ANY, wxEmptyString);
+                v->SetLabelText(row.value);
+                v->SetFont(FontBody(10));
+                v->SetForegroundColour(pal.text_primary);
+                v->Wrap(340);
+                grid->Add(v, 1, wxEXPAND);
+            }
+        }
+        meta_card->Body()->Add(grid, 0, wxEXPAND | wxTOP, 10);
+        scroll_sizer->Add(meta_card, 0, wxEXPAND | wxBOTTOM, 12);
+    }
+
+    // Long-Text Section Cards (Description, Dependencies, Command, etc.)
+    for (const auto &blk : blocks) {
+        if (blk.body.IsEmpty()) {
+            continue;
+        }
+        auto *blk_card = new HigCardPanel(scroll, blk.heading);
+        auto *txt = new wxStaticText(blk_card, wxID_ANY, wxEmptyString);
+        txt->SetLabelText(blk.body);
+        txt->SetFont(blk.monospace ? FontMono(9) : FontBody(10));
+        txt->SetForegroundColour(pal.text_secondary);
+        txt->Wrap(470);
+        blk_card->Body()->Add(txt, 0, wxEXPAND);
+        scroll_sizer->Add(blk_card, 0, wxEXPAND | wxBOTTOM, 12);
+    }
+
+    scroll->SetSizer(scroll_sizer);
+    root->Add(scroll, 1, wxEXPAND | wxLEFT | wxRIGHT, 20);
+
+    // Bottom Action Row: Copy Details + Close
+    auto *actions = new wxBoxSizer(wxHORIZONTAL);
+    auto *btn_copy = new wxButton(&dlg, wxID_ANY, "Copy Details");
+    btn_copy->SetFont(FontBody(10));
+    btn_copy->Bind(wxEVT_BUTTON, [btn_copy, heading, rows, blocks](wxCommandEvent &) {
+        wxString plain;
+        plain << heading << "\n";
+        for (const auto &r : rows) {
+            if (!r.value.IsEmpty()) {
+                plain << r.label << ": " << r.value << "\n";
+            }
+        }
+        for (const auto &b : blocks) {
+            if (!b.body.IsEmpty()) {
+                plain << "\n" << b.heading << ":\n" << b.body << "\n";
+            }
+        }
+        if (wxTheClipboard->Open()) {
+            wxTheClipboard->SetData(new wxTextDataObject(plain));
+            wxTheClipboard->Close();
+            btn_copy->SetLabel("Copied!");
+        }
+    });
+
+    auto *btn_close = new wxButton(&dlg, wxID_OK, "Close");
+    btn_close->SetFont(FontSection(10));
+    btn_close->SetDefault();
+
+    actions->Add(btn_copy, 0, wxALIGN_CENTER_VERTICAL);
+    actions->AddStretchSpacer(1);
+    actions->Add(btn_close, 0, wxALIGN_CENTER_VERTICAL);
+    root->Add(actions, 0, wxEXPAND | wxALL, 18);
+
+    dlg.SetSizer(root);
+    dlg.SetEscapeId(wxID_OK);
+    dlg.Layout();
+    dlg.CentreOnParent();
+    dlg.ShowModal();
+}
 
 }  // namespace sysmon::theme

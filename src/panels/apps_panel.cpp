@@ -297,21 +297,26 @@ void AppsPanel::ShowSelectedDetails() {
         return;
     }
     const auto &a = m_filtered_apps[static_cast<std::size_t>(sel)];
-    wxString info;
-    info << "Package:        " << a.name << "\n"
-         << "Version:        " << a.version << "\n"
-         << "Architecture:   " << a.architecture << "\n"
-         << "Installed Size: " << a.size << "\n"
-         << "Install Date:   " << a.install_date << "\n"
-         << "Install Reason: " << a.install_reason << "\n"
-         << "Licenses:       " << a.licenses << "\n"
-         << "URL:            " << a.url << "\n\n"
-         << "Description:\n"
-         << a.description;
-    if (!a.depends_on.IsEmpty()) {
-        info << "\n\nDepends On:\n" << a.depends_on;
+    const wxString dot = wxString::FromUTF8("  \xE2\x80\xA2  ");
+    const wxString subtitle =
+        wxString("Version ") + a.version + dot + a.architecture + dot + m_manager_name;
+
+    const std::vector<theme::DetailRow> rows = {
+        {"Installed Size", a.size, false},
+        {"Install Date", a.install_date, false},
+        {"Install Reason", a.install_reason, false},
+        {"License", a.licenses, false},
+        {"Homepage", a.url, true},
+    };
+    std::vector<theme::DetailBlock> blocks;
+    if (!a.description.IsEmpty()) {
+        blocks.push_back({"Description", a.description, false});
     }
-    wxMessageBox(info, "Package Details - " + a.name, wxOK | wxICON_INFORMATION, this);
+    if (!a.depends_on.IsEmpty()) {
+        blocks.push_back({"Dependencies", a.depends_on, true});
+    }
+
+    theme::ShowDetailDialog(this, "Package Details - " + a.name, a.name, subtitle, rows, blocks);
 }
 
 void AppsPanel::OnItemActivated(wxListEvent &) {

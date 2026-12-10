@@ -1,10 +1,10 @@
 # Maintainer: Samuel Wanjare <wanjare@magpiny.dev>
 pkgname=sysinfoviewer
-pkgver=1.0.0
+pkgver=1.1
 pkgrel=1
-pkgdesc="SysMon — Modern Linux system monitor with Apple HIG design and ChartPlus Sunburst disk usage analysis"
+pkgdesc="SysMon — Clean, fast Linux system monitor with interactive visual disk usage analysis"
 arch=('x86_64')
-url="https://github.com/Magpiny/sysinfoviewer"
+url="https://github.com/Magpiny/sysmon"
 license=('MIT')
 provides=('sysmon')
 conflicts=('sysmon')

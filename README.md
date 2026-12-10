@@ -1,156 +1,98 @@
 <div align="center">
 
-<img src="assets/sysmon.png" alt="SysMon Logo" width="132" height="132" style="border-radius: 50%;" />
+<img src="assets/sysmon.svg" alt="SysMon Logo" width="128" height="128" style="border-radius: 50%;" />
 
 # SysMon
 
-**Modern Linux System Monitor — Crafted in C++23 with Apple HIG Aesthetics & ChartPlus (`libwxchartplus`)**
+**A clean, fast system monitor for Linux — understand your computer at a glance.**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-0EA5E9?style=for-the-badge&labelColor=0B1F3A)](https://github.com/Magpiny/sysinfoviewer/releases)
-[![Docs](https://img.shields.io/badge/docs-live%20showcase-38BDF8?style=for-the-badge&labelColor=0B1F3A)](https://magpiny.github.io/sysinfoviewer/)
-[![C++23](https://img.shields.io/badge/C%2B%2B-23-38BDF8?style=for-the-badge&labelColor=0B1F3A)](https://isocpp.org/)
-[![ChartPlus](https://img.shields.io/badge/charts-libwxchartplus-0EA5E9?style=for-the-badge&labelColor=0B1F3A)](https://github.com/Magpiny/chartplus)
-[![License](https://img.shields.io/badge/license-MIT-38BDF8?style=for-the-badge&labelColor=0B1F3A)](LICENSE)
-
-*The ground-up successor to `sysinfoviewer` (`main` branch, sunset at `v0.3.4`).*
+[![Download](https://img.shields.io/badge/Download-v1.1-0EA5E9?style=for-the-badge&labelColor=0B1F3A)](https://github.com/Magpiny/sysmon/releases)
+[![Website](https://img.shields.io/badge/Website-Live%20Showcase-38BDF8?style=for-the-badge&labelColor=0B1F3A)](https://magpiny.github.io/sysmon/)
+[![License](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge&labelColor=0B1F3A)](LICENSE)
 
 </div>
 
 ---
 
-## Overview
+## What SysMon Does
 
-**SysMon** (`sysmon`) is a fast, native Linux system monitor designed around **Apple Human Interface Guidelines (HIG)** principles using a restrained **Navy Blue (`#0B1F3A`)**, **Light Blue (`#38BDF8` / `#0EA5E9`)**, and **Smoke White (`#F5F7FA`)** visual language.
-
-Every chart in SysMon — from real-time CPU/RAM/Disk doughnuts to rolling network throughput, per-core load bars, and the interactive multi-ring **Disk Usage Sunburst** — is rendered natively via **[ChartPlus (`libwxchartplus`)](https://github.com/Magpiny/chartplus)**.
+**SysMon** gives you a clear, distraction-free view of everything happening on your Linux machine. Whether you want to check why your fan spun up, close a frozen app, find out what is filling up your drive, or browse your installed software, SysMon puts it all in one calm, responsive window — with automatic **Light and Dark Mode**.
 
 ---
 
 ## Showcase
 
 ### 1. System Information (`Ctrl+1`)
-*Live CPU, Memory (Used / Cached / Free + Swap), Primary Storage doughnuts, OS identity with distro emblem, and Battery & Power telemetry.*
+See your processor activity, memory usage, whole-drive storage space, operating system details, uptime, and laptop battery health in one clean dashboard.
 
 ![SysMon — System Information](assets/tab1.png)
 
-### 2. Processes (`Ctrl+2`)
-*Live searchable, sortable process table with application icons, auto-refresh, `SIGTERM` / `SIGKILL` controls, and CSV export.*
+### 2. Running Apps & Processes (`Ctrl+2`)
+Spot heavy apps immediately with real application icons, instant search, one-click sorting, and quick buttons to safely close or force-quit unresponsive tasks. You can also export the current list to a spreadsheet file.
 
 ![SysMon — Processes](assets/tab2.png)
 
-### 3. Disk Usage — Interactive Sunburst (`Ctrl+3`)
-*Multi-threaded C++23 background scanner (196.75 GB / 757k items scanned in ~529 ms) paired with a concentric ChartPlus Sunburst and drill-down breakdown.*
+### 3. Visual Disk Usage (`Ctrl+3`)
+Find out what is taking up space on your drive in under a second. Explore your folders through an interactive ring map, pick any drive or folder, and double-click to zoom deeper.
 
-![SysMon — Disk Usage Sunburst](assets/tab3.png)
+![SysMon — Disk Usage](assets/tab3.png)
 
-### 4. Miscellaneous Hardware & Telemetry (`Ctrl+4`)
-*Per-core CPU load bars, 60-second rolling network throughput, physical storage utilization, EDID display details, DMI motherboard/BIOS, and ALSA audio devices.*
+### 4. Hardware, Network & More (`Ctrl+4`)
+Track live download and upload speeds over the last minute, watch individual processor cores, inspect all connected storage drives, and check your display, graphics, motherboard, and audio devices.
 
-![SysMon — Miscellaneous Hardware & Telemetry](assets/tab4.png)
+![SysMon — Hardware & Telemetry](assets/tab4.png)
 
 ### 5. Installed Applications (`Ctrl+5`)
-*Cross-distro package browser (`pacman`, `dpkg`, `rpm`) with instant search, clickable project URLs, and full package detail inspection.*
+Browse and search every app and package installed on your computer — works automatically on Arch, Ubuntu, Debian, Linux Mint, Fedora, and more. Double-click any item for a clean detail card with a clickable homepage link.
 
 ![SysMon — Installed Applications](assets/tab5.png)
 
 ---
 
-## Key Features
-
-### 1. System Information (`Ctrl+1`)
-- **Processor Doughnut**: Real-time `/proc/stat` CPU utilization, physical/logical core count, average clock frequency (MHz), and 1/5/15-minute load averages.
-- **Memory & Swap Doughnut**: Accurate `/proc/meminfo` breakdown separating **Used**, **Cached**, and **Free** memory plus Swap telemetry.
-- **Primary Storage Doughnut**: Root partition usage paired with physical drive vendor, model, and capacity.
-- **Operating System & Power**: Distribution, kernel release, architecture, desktop environment, uptime, live clock, and **Battery & Power** telemetry (`sysfs` + `upower`) with a ChartPlus charge/health bar chart.
-
-### 2. Processes (`Ctrl+2`)
-- Live searchable, multi-column sortable process table (Name, PID, User, CPU %, RAM %, Memory, CPU Time, Command).
-- Auto-refresh toggle (3 s), one-click **End Process (`SIGTERM`)**, **Force Kill (`SIGKILL`)**, right-click context menu, process detail inspector, and **Export to CSV**.
-
-### 3. Disk Usage — Interactive Sunburst (`Ctrl+3`)
-- **Multi-Ring ChartPlus Sunburst Chart** showing how storage is distributed across mounted partitions and nested directories, labelled with human-readable sizes.
-- **Partition Selector** populated from real mounted filesystems (`/proc/mounts`), plus **Browse Folder…**, **Up**, **Rescan**, and **Cancel** controls.
-- **Non-blocking Background Scanner**: Traverses same-filesystem (`st_dev`) directories off the UI thread with instant cancellation.
-- **Drill-Down Breakdown Table**: Double-click any folder to zoom its Sunburst; right-click to open in your file manager or copy its full path.
-
-### 4. Miscellaneous Hardware & Telemetry (`Ctrl+4`)
-- **Network & Live Throughput**: Interface, IP, MAC, gateway, status, and a 60-second rolling ChartPlus area/line throughput chart (Download & Upload KB/s).
-- **Display & EDID**: Desktop environment, monitor count, resolution, physical screen size, refresh rate, color depth, backlight brightness, and EDID panel identity via `libdrm`.
-- **Storage Devices**: Physical block devices (`lsblk`) with a ChartPlus utilization bar chart, transport type (NVMe/SATA/USB), SSD/HDD classification, and mount points.
-- **CPU & GPU Hardware**: Live per-core CPU load ChartPlus bar chart plus GPU vendor, model, driver, and VRAM detection.
-- **Audio Devices (ALSA)** & **Motherboard / BIOS (DMI)**.
-
-### 5. Installed Applications (`Ctrl+5`)
-- Cross-distro package browser automatically detecting **`pacman`** (Arch/CachyOS/Manjaro), **`dpkg`** (Ubuntu/Debian/Mint), or **`rpm`** (Fedora/RHEL/AlmaLinux).
-- Background loading, instant live search, sortable columns, package detail dialog, and homepage launcher.
-
----
-
 ## Installation
 
-### Arch Linux / CachyOS / Manjaro (AUR)
+### Arch Linux, CachyOS & Manjaro (AUR)
 ```bash
 yay -S sysinfoviewer
-# Launches as `sysmon`
+# Launch from your app menu or run:
+sysmon
 ```
 
-### Ubuntu / Debian / Linux Mint (`.deb`)
-Download the latest `sysmon_1.0.0_amd64.deb` from [GitHub Releases](https://github.com/Magpiny/sysinfoviewer/releases):
+### Ubuntu, Debian & Linux Mint (`.deb`)
+Download the `.deb` file from [GitHub Releases](https://github.com/Magpiny/sysmon/releases), then install it:
 ```bash
-sudo apt install ./sysmon_1.0.0_amd64.deb
+sudo apt install ./sysmon_1.1_amd64.deb
 ```
 
-### Fedora / RHEL / AlmaLinux (`.rpm`)
-Download the latest `sysmon-1.0.0-1.x86_64.rpm` from [GitHub Releases](https://github.com/Magpiny/sysinfoviewer/releases):
+### Fedora, RHEL & AlmaLinux (`.rpm`)
+Download the `.rpm` file from [GitHub Releases](https://github.com/Magpiny/sysmon/releases), then install it:
 ```bash
-sudo dnf install ./sysmon-1.0.0-1.x86_64.rpm
+sudo dnf install ./sysmon-1.1-1.x86_64.rpm
 ```
 
-### Universal Linux (`AppImage`)
+### Any Linux Distro (`AppImage`)
+Download the `.AppImage` from [GitHub Releases](https://github.com/Magpiny/sysmon/releases) — no installation needed:
 ```bash
-chmod +x SysMon-1.0.0-x86_64.AppImage
-./SysMon-1.0.0-x86_64.AppImage
+chmod +x SysMon-1.1-x86_64.AppImage
+./SysMon-1.1-x86_64.AppImage
 ```
 
 ---
 
-## Building from Source
+## Helpful Shortcuts
 
-### Prerequisites
-- C++23 compiler (`g++ >= 14` or `clang++ >= 18`)
-- `cmake >= 3.28` (`4.2+` for ChartPlus), `pkg-config`, `git`
-- `wxWidgets 3.2+` (`core`, `base`, `xrc`, `xml`)
-- `Boost` headers (`boost`) — required by `chartplus`
-- `libcurl`, `alsa-lib`, `libdrm`
-
-### Build
-```bash
-git clone --branch fresh https://github.com/Magpiny/sysinfoviewer.git sysmon
-cd sysmon
-./build.sh
-./build/sysmon
-```
-
-> CMake automatically uses a sibling `../chartrplus` checkout if present, or fetches `Magpiny/chartplus` (`v0.1.9`) via `FetchContent`.
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
+| Shortcut | What It Does |
 | :--- | :--- |
-| `Ctrl+1` .. `Ctrl+5` | Switch between the 5 monitor tabs |
-| `F5` | Refresh all telemetry panels |
+| `Ctrl+1` .. `Ctrl+5` | Jump directly to any of the 5 views |
+| `Ctrl+T` | Switch between Dark Mode and Light Mode |
+| `F5` | Refresh all views |
 | `Ctrl+Q` | Quit SysMon |
 
 ---
 
-## Legacy Branch Note
+## Links & License
 
-The original `sysinfoviewer` (`v0.3.4`) is preserved as a sunset legacy archive on the [`main`](https://github.com/Magpiny/sysinfoviewer/tree/main) branch. All active development now lives on the **`fresh`** branch as **SysMon**.
-
----
-
-## License
-
-Licensed under the [MIT License](LICENSE).
+- **Website & Interactive Showcase**: [https://magpiny.github.io/sysmon/](https://magpiny.github.io/sysmon/)
+- **Releases & Downloads**: [https://github.com/Magpiny/sysmon/releases](https://github.com/Magpiny/sysmon/releases)
+- **Previous Version**: The older `sysinfoviewer` (`v0.3.4`) remains preserved on the [`main`](https://github.com/Magpiny/sysmon/tree/main) branch.
+- **License**: Released under the [MIT License](LICENSE).

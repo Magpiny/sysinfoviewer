@@ -13,6 +13,10 @@
 #include <wx/statbmp.h>
 #include <wx/wx.h>
 
+#ifdef SYSMON_HAVE_GTK3
+#include <gtk/gtk.h>
+#endif
+
 #include <array>
 #include <functional>
 
@@ -28,9 +32,10 @@ enum {
     ID_VIEW_DISK,
     ID_VIEW_MISC,
     ID_VIEW_APPS,
+    ID_HELP_LICENSE,
 };
 
-// Apple HIG Sidebar Navigation Pill Button (Standard Arrow Cursor, Theme-Aware)
+// Sidebar Navigation Pill Button (Standard Arrow Cursor, Theme-Aware)
 class HigNavButton final : public wxPanel {
 public:
     HigNavButton(wxWindow *parent, const wxString &label, const wxString &glyph,
@@ -170,6 +175,7 @@ private:
 
         auto *help_menu = new wxMenu();
         help_menu->Append(wxID_ABOUT, "&About SysMon");
+        help_menu->Append(ID_HELP_LICENSE, "&License", "View the MIT License");
 
         menubar->Append(file_menu, "&File");
         menubar->Append(view_menu, "&View");
@@ -185,12 +191,13 @@ private:
         Bind(wxEVT_MENU, [this](wxCommandEvent &) { SelectPage(3); }, ID_VIEW_MISC);
         Bind(wxEVT_MENU, [this](wxCommandEvent &) { SelectPage(4); }, ID_VIEW_APPS);
         Bind(wxEVT_MENU, [this](wxCommandEvent &) { ShowAbout(); }, wxID_ABOUT);
+        Bind(wxEVT_MENU, [this](wxCommandEvent &) { ShowLicense(); }, ID_HELP_LICENSE);
     }
 
     void BuildLayout() {
         auto *root = new wxBoxSizer(wxHORIZONTAL);
 
-        // Left Apple HIG Navy Sidebar
+        // Left Navy Sidebar
         m_sidebar = new wxPanel(this, wxID_ANY, wxDefaultPosition, wxSize(252, -1));
         m_sidebar->SetMinSize(wxSize(224, -1));
 
@@ -212,7 +219,7 @@ private:
         m_app_title->SetFont(theme::FontTitle(17));
         brand_text->Add(m_app_title, 0);
 
-        m_app_sub = new wxStaticText(m_sidebar, wxID_ANY, "System Monitor  v1.0");
+        m_app_sub = new wxStaticText(m_sidebar, wxID_ANY, "System Monitor  v1.1");
         m_app_sub->SetFont(theme::FontCaption(10));
         brand_text->Add(m_app_sub, 0, wxTOP, 1);
 
@@ -346,18 +353,48 @@ private:
     void ShowAbout() {
         wxAboutDialogInfo info;
         info.SetName("SysMon");
-        info.SetVersion("1.0.0");
+        info.SetVersion("1.1");
         info.SetDescription(
-            "A modern Linux system monitor crafted in C++23 with wxWidgets and ChartPlus "
-            "(libwxchartplus).\n\n"
-            "Successor to SysInfoViewer, redesigned with Apple HIG principles, automatic "
-            "Dark/Light mode, and interactive Sunburst disk usage analysis.");
-        info.SetWebSite("https://github.com/Magpiny/sysinfoviewer");
+            "A clean, fast Linux system monitor to understand your computer at a glance.\n\n"
+            "Monitor processor, memory, whole-drive storage, running apps, hardware telemetry, "
+            "installed software, and interactive visual disk usage with automatic Dark and Light "
+            "Mode.");
+        info.SetWebSite("https://github.com/Magpiny/sysmon");
         info.AddDeveloper("Samuel Wanjare (Magpiny)");
         if (wxIcon icon = utils::LoadAppIcon(); icon.IsOk()) {
             info.SetIcon(icon);
         }
         wxAboutBox(info, this);
+    }
+
+    void ShowLicense() {
+        const std::vector<theme::DetailRow> rows = {
+            {"License", "MIT License", false},
+            {"Copyright", "Copyright (c) 2024-2026 Wanjare Samuel", false},
+            {"Website", "https://magpiny.github.io/sysmon/", true},
+            {"Source", "https://github.com/Magpiny/sysmon", true},
+        };
+        const wxString mit_text =
+            "Permission is hereby granted, free of charge, to any person obtaining a copy "
+            "of this software and associated documentation files (the \"Software\"), to deal "
+            "in the Software without restriction, including without limitation the rights "
+            "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell "
+            "copies of the Software, and to permit persons to whom the Software is "
+            "furnished to do so, subject to the following conditions:\n\n"
+            "The above copyright notice and this permission notice shall be included in all "
+            "copies or substantial portions of the Software.\n\n"
+            "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR "
+            "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, "
+            "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE "
+            "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER "
+            "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, "
+            "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE "
+            "SOFTWARE.";
+        const std::vector<theme::DetailBlock> blocks = {
+            {"MIT License Terms", mit_text, false},
+        };
+        theme::ShowDetailDialog(this, "SysMon - MIT License", "MIT License",
+                                "SysMon v1.1  -  Free & Open Source Software", rows, blocks);
     }
 
     wxPanel *m_sidebar{nullptr};
@@ -383,11 +420,21 @@ private:
 
 class SysMonApp final : public wxApp {
 public:
-    bool OnInit() override {
-        wxInitAllImageHandlers();
+    SysMonApp() {
+        // Set app/class identity before GTK initializes so Wayland xdg-shell receives app_id="sysmon"
         SetAppName("sysmon");
         SetClassName("sysmon");
         SetAppDisplayName("SysMon");
+    }
+
+    bool OnInit() override {
+        wxInitAllImageHandlers();
+        utils::EnsureWaylandDesktopIcon();
+
+#ifdef SYSMON_HAVE_GTK3
+        g_set_prgname("sysmon");
+        gtk_window_set_default_icon_name("sysmon");
+#endif
 
         theme::InitFromSystemTheme();
 

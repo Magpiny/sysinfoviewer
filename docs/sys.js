@@ -1,5 +1,21 @@
 (() => {
-  // Interactive Showcase Gallery (Tabs 1..5)
+  // Responsive mobile menu toggle
+  const navToggle = document.getElementById("navToggle");
+  const navLinks = document.getElementById("navLinks");
+  if (navToggle && navLinks) {
+    navToggle.addEventListener("click", () => {
+      const isOpen = navLinks.classList.toggle("open");
+      navToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+    navLinks.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => {
+        navLinks.classList.remove("open");
+        navToggle.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  // Interactive Showcase Gallery (Views 1..5) + Lightbox
   const showcaseTabs = document.querySelectorAll(".showcase-tab");
   const showcaseSlides = document.querySelectorAll(".showcase-slide");
   const showcaseThumbs = document.querySelectorAll(".showcase-thumb");
@@ -7,6 +23,10 @@
   const showcaseCounter = document.getElementById("showcaseCounter");
   const showcasePrev = document.getElementById("showcasePrev");
   const showcaseNext = document.getElementById("showcaseNext");
+  const lightbox = document.getElementById("lightbox");
+  const lightboxImg = document.getElementById("lightboxImg");
+  const lightboxCaption = document.getElementById("lightboxCaption");
+  const lightboxClose = document.getElementById("lightboxClose");
   let activeSlide = 0;
 
   function setShowcaseSlide(idx) {
@@ -48,6 +68,43 @@
     showcaseNext.addEventListener("click", () => setShowcaseSlide(activeSlide + 1));
   }
 
+  // Click screenshot to open fullscreen lightbox
+  showcaseSlides.forEach((slide) => {
+    const img = slide.querySelector("img");
+    if (!img || !lightbox || !lightboxImg) return;
+    img.addEventListener("click", () => {
+      lightboxImg.src = img.src;
+      lightboxImg.alt = img.alt;
+      if (lightboxCaption) {
+        lightboxCaption.textContent = slide.dataset.title || img.alt;
+      }
+      lightbox.hidden = false;
+    });
+  });
+
+  function closeLightbox() {
+    if (lightbox) lightbox.hidden = true;
+  }
+
+  if (lightboxClose) {
+    lightboxClose.addEventListener("click", closeLightbox);
+  }
+  if (lightbox) {
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeLightbox();
+    } else if (e.key === "ArrowLeft" && document.activeElement?.tagName !== "INPUT") {
+      setShowcaseSlide(activeSlide - 1);
+    } else if (e.key === "ArrowRight" && document.activeElement?.tagName !== "INPUT") {
+      setShowcaseSlide(activeSlide + 1);
+    }
+  });
+
   // Interactive install tabs
   const tabs = document.querySelectorAll(".tab");
   const panels = document.querySelectorAll(".code-panel");
@@ -77,27 +134,25 @@
     });
   }
 
-  // Interactive Disk Usage Sunburst Preview (Navy / Light Blue / Smoke White)
+  // Interactive Disk Usage Map Preview (supports mouse hover & mobile tap)
   const canvas = document.getElementById("sunburstCanvas");
   const readout = document.getElementById("sunburstReadout");
   if (!canvas || !canvas.getContext) return;
   const ctx = canvas.getContext("2d");
 
   const rings = [
-    // Inner ring (top-level dirs)
-    { label: "/home (42.4 GB)", start: 0.0, end: 0.42, r0: 46, r1: 92, color: "#0B1F3A" },
-    { label: "/usr (28.1 GB)", start: 0.42, end: 0.70, r0: 46, r1: 92, color: "#0EA5E9" },
-    { label: "/var (18.6 GB)", start: 0.70, end: 0.89, r0: 46, r1: 92, color: "#1D3B66" },
-    { label: "/opt & other (10.9 GB)", start: 0.89, end: 1.0, r0: 46, r1: 92, color: "#64748B" },
-    // Outer ring (subdirectories)
-    { label: "/home/projects (24.0 GB)", start: 0.0, end: 0.24, r0: 96, r1: 138, color: "#1D3B66" },
-    { label: "/home/.cache (11.2 GB)", start: 0.24, end: 0.35, r0: 96, r1: 138, color: "#334155" },
-    { label: "/home/media (7.2 GB)", start: 0.35, end: 0.42, r0: 96, r1: 138, color: "#475569" },
-    { label: "/usr/lib (16.4 GB)", start: 0.42, end: 0.58, r0: 96, r1: 138, color: "#38BDF8" },
-    { label: "/usr/share (11.7 GB)", start: 0.58, end: 0.70, r0: 96, r1: 138, color: "#7DD3FC" },
-    { label: "/var/cache (11.8 GB)", start: 0.70, end: 0.82, r0: 96, r1: 138, color: "#0369A1" },
-    { label: "/var/log (6.8 GB)", start: 0.82, end: 0.89, r0: 96, r1: 138, color: "#38BDF8" },
-    { label: "/opt (10.9 GB)", start: 0.89, end: 1.0, r0: 96, r1: 138, color: "#94A3B8" },
+    { label: "Home (42.4 GB)", start: 0.0, end: 0.42, r0: 44, r1: 88, color: "#0B1F3A" },
+    { label: "System Apps (28.1 GB)", start: 0.42, end: 0.70, r0: 44, r1: 88, color: "#0EA5E9" },
+    { label: "App Data (18.6 GB)", start: 0.70, end: 0.89, r0: 44, r1: 88, color: "#1D3B66" },
+    { label: "Other (10.9 GB)", start: 0.89, end: 1.0, r0: 44, r1: 88, color: "#64748B" },
+    { label: "Projects (24.0 GB)", start: 0.0, end: 0.24, r0: 92, r1: 132, color: "#1D3B66" },
+    { label: "Cache (11.2 GB)", start: 0.24, end: 0.35, r0: 92, r1: 132, color: "#334155" },
+    { label: "Media (7.2 GB)", start: 0.35, end: 0.42, r0: 92, r1: 132, color: "#475569" },
+    { label: "Libraries (16.4 GB)", start: 0.42, end: 0.58, r0: 92, r1: 132, color: "#38BDF8" },
+    { label: "Shared Data (11.7 GB)", start: 0.58, end: 0.70, r0: 92, r1: 132, color: "#7DD3FC" },
+    { label: "Package Cache (11.8 GB)", start: 0.70, end: 0.82, r0: 92, r1: 132, color: "#0369A1" },
+    { label: "Logs (6.8 GB)", start: 0.82, end: 0.89, r0: 92, r1: 132, color: "#38BDF8" },
+    { label: "Extras (10.9 GB)", start: 0.89, end: 1.0, r0: 92, r1: 132, color: "#94A3B8" },
   ];
 
   const cx = canvas.width / 2;
@@ -127,13 +182,13 @@
     ctx.fillText("100 GB", cx, cy - 2);
     ctx.fillStyle = "#64748B";
     ctx.font = "500 11px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("ROOT /", cx, cy + 14);
+    ctx.fillText("DRIVE", cx, cy + 14);
   }
 
-  canvas.addEventListener("mousemove", (e) => {
+  function hitTest(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * canvas.width - cx;
-    const y = ((e.clientY - rect.top) / rect.height) * canvas.height - cy;
+    const x = ((clientX - rect.left) / rect.width) * canvas.width - cx;
+    const y = ((clientY - rect.top) / rect.height) * canvas.height - cy;
     const r = Math.hypot(x, y);
     let ang = Math.atan2(y, x) + Math.PI / 2;
     if (ang < 0) ang += Math.PI * 2;
@@ -145,14 +200,16 @@
     if (found !== hovered) {
       hovered = found;
       readout.textContent =
-        found >= 0 ? rings[found].label : "Hover any ring to inspect directory space distribution";
+        found >= 0 ? rings[found].label : "Hover or tap any ring to see folder space";
       draw();
     }
-  });
+  }
 
+  canvas.addEventListener("mousemove", (e) => hitTest(e.clientX, e.clientY));
+  canvas.addEventListener("click", (e) => hitTest(e.clientX, e.clientY));
   canvas.addEventListener("mouseleave", () => {
     hovered = -1;
-    readout.textContent = "Hover any ring to inspect directory space distribution";
+    readout.textContent = "Hover or tap any ring to see folder space";
     draw();
   });
 

@@ -90,6 +90,8 @@ wxString FormatUptime(long uptime_seconds) {
 wxString FindAppIconPath() {
     const wxString exeDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
     const std::vector<wxString> candidates = {
+        // Use high-res PNG for wxWidgets raster rendering (sidebar, dialogs, X11 SetIcons)
+        // since assets/sysmon.svg embeds a raster <image> unsupported by wxWidgets's NanoSVG.
         exeDir + "/../share/icons/hicolor/256x256/apps/sysmon.png",
         exeDir + "/assets/sysmon.png",
         exeDir + "/../assets/sysmon.png",
@@ -97,6 +99,8 @@ wxString FindAppIconPath() {
         wxGetCwd() + "/docs/sysmon.png",
         "/usr/share/icons/hicolor/256x256/apps/sysmon.png",
         "/usr/share/pixmaps/sysmon.png",
+        exeDir + "/../assets/sysmon.ico",
+        wxGetCwd() + "/assets/sysmon.ico",
     };
     for (const auto &path : candidates) {
         if (wxFileExists(path)) {
@@ -106,12 +110,89 @@ wxString FindAppIconPath() {
     return wxEmptyString;
 }
 
+void EnsureWaylandDesktopIcon() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    // If already installed system-wide, Wayland compositors find it automatically.
+    if (fs::is_regular_file("/usr/share/applications/sysmon.desktop", ec) &&
+        (fs::is_regular_file("/usr/share/icons/hicolor/scalable/apps/sysmon.svg", ec) ||
+         fs::is_regular_file("/usr/share/icons/hicolor/256x256/apps/sysmon.png", ec))) {
+        return;
+    }
+    const char *home = std::getenv("HOME");
+    if (!home || !*home) {
+        return;
+    }
+
+    const wxString exeDir = wxFileName(wxStandardPaths::Get().GetExecutablePath()).GetPath();
+    const std::vector<wxString> svg_candidates = {
+        exeDir + "/../share/icons/hicolor/scalable/apps/sysmon.svg",
+        exeDir + "/assets/sysmon.svg",
+        exeDir + "/../assets/sysmon.svg",
+        wxGetCwd() + "/assets/sysmon.svg",
+        "/usr/share/icons/hicolor/scalable/apps/sysmon.svg",
+    };
+    wxString icon_src;
+    for (const auto &p : svg_candidates) {
+        if (wxFileExists(p)) {
+            icon_src = p;
+            break;
+        }
+    }
+    if (icon_src.IsEmpty()) {
+        icon_src = FindAppIconPath();
+    }
+    if (icon_src.IsEmpty()) {
+        return;
+    }
+
+    const fs::path data_home = fs::path(home) / ".local" / "share";
+    const bool is_svg = icon_src.Lower().EndsWith(".svg");
+    const fs::path icon_dir = is_svg ? (data_home / "icons" / "hicolor" / "scalable" / "apps")
+                                     : (data_home / "icons" / "hicolor" / "256x256" / "apps");
+    const fs::path icon_dst = icon_dir / (is_svg ? "sysmon.svg" : "sysmon.png");
+    fs::create_directories(icon_dir, ec);
+    if (!fs::is_regular_file(icon_dst, ec)) {
+        fs::copy_file(icon_src.ToStdString(), icon_dst, fs::copy_options::overwrite_existing, ec);
+    }
+
+    const fs::path apps_dir = data_home / "applications";
+    const fs::path desktop_dst = apps_dir / "sysmon.desktop";
+    if (!fs::is_regular_file(desktop_dst, ec)) {
+        fs::create_directories(apps_dir, ec);
+        std::ofstream out(desktop_dst);
+        if (out) {
+            out << "[Desktop Entry]\n"
+                << "Name=SysMon\n"
+                << "GenericName=System Monitor\n"
+                << "Comment=Linux system monitor\n"
+                << "Exec=" << wxStandardPaths::Get().GetExecutablePath().ToStdString() << "\n"
+                << "Icon=sysmon\n"
+                << "Terminal=false\n"
+                << "Type=Application\n"
+                << "Categories=System;Monitor;Utility;\n"
+                << "StartupWMClass=sysmon\n";
+        }
+    }
+}
+
 wxBitmap LoadCircularBitmap(const wxString &path, int diameter_px) {
     if (path.IsEmpty() || !wxFileExists(path) || diameter_px <= 0) {
         return wxNullBitmap;
     }
     wxImage img;
-    if (!img.LoadFile(path, wxBITMAP_TYPE_ANY) || !img.IsOk()) {
+    if (path.Lower().EndsWith(".svg")) {
+        wxLogNull no_log;
+        auto bundle = wxBitmapBundle::FromSVGFile(path, wxSize(diameter_px, diameter_px));
+        if (!bundle.IsOk()) {
+            return wxNullBitmap;
+        }
+        wxBitmap bmp = bundle.GetBitmap(wxSize(diameter_px, diameter_px));
+        if (!bmp.IsOk()) {
+            return wxNullBitmap;
+        }
+        img = bmp.ConvertToImage();
+    } else if (!img.LoadFile(path, wxBITMAP_TYPE_ANY) || !img.IsOk()) {
         return wxNullBitmap;
     }
 
@@ -169,7 +250,7 @@ wxIconBundle LoadAppIconBundle() {
     if (path.IsEmpty()) {
         return bundle;
     }
-    constexpr std::array<int, 6> kSizes = {16, 24, 32, 48, 64, 128};
+    constexpr std::array<int, 7> kSizes = {16, 24, 32, 48, 64, 128, 256};
     for (int sz : kSizes) {
         wxBitmap bmp = LoadCircularBitmap(path, sz);
         if (bmp.IsOk()) {

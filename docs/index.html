@@ -3,37 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SysMon v1.0 — Modern Linux System Monitor</title>
-  <meta name="description" content="SysMon is a native C++23 Linux system monitor built with wxWidgets and ChartPlus featuring Apple HIG aesthetics and an interactive multi-ring Disk Usage Sunburst." />
+  <title>SysMon — Clean, Fast System Monitor for Linux</title>
+  <meta name="description" content="Understand your Linux computer at a glance. Monitor processor, memory, whole-drive storage, running apps, live internet speed, and visual disk usage in one calm app." />
+  <link rel="icon" type="image/svg+xml" href="sysmon.svg" />
   <link rel="icon" type="image/png" href="sysmon.png" />
   <link rel="shortcut icon" type="image/png" href="sysmon.png" />
   <link rel="apple-touch-icon" href="sysmon.png" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="SysMon v1.0 — Modern Linux System Monitor" />
-  <meta property="og:description" content="Native C++23 Linux system monitor with Apple HIG styling, live ChartPlus visualizations, and blazing-fast Sunburst disk usage analysis." />
-  <meta property="og:url" content="https://magpiny.github.io/sysinfoviewer/" />
-  <meta property="og:image" content="https://magpiny.github.io/sysinfoviewer/sysmon.png" />
+  <meta property="og:title" content="SysMon — Clean, Fast System Monitor for Linux" />
+  <meta property="og:description" content="Monitor your processor, memory, storage, running apps, hardware, and visual disk usage in one clean Linux app." />
+  <meta property="og:url" content="https://magpiny.github.io/sysmon/" />
+  <meta property="og:image" content="https://magpiny.github.io/sysmon/sysmon.png" />
   <meta property="og:image:alt" content="SysMon Logo" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="SysMon v1.0 — Modern Linux System Monitor" />
-  <meta name="twitter:description" content="Native C++23 Linux system monitor with Apple HIG styling and interactive ChartPlus Sunburst disk usage analysis." />
-  <meta name="twitter:image" content="https://magpiny.github.io/sysinfoviewer/sysmon.png" />
+  <meta name="twitter:title" content="SysMon — Clean, Fast System Monitor for Linux" />
+  <meta name="twitter:description" content="Understand your Linux computer at a glance with live charts, instant disk space maps, and effortless app management." />
+  <meta name="twitter:image" content="https://magpiny.github.io/sysmon/sysmon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="nav">
     <div class="container nav-inner">
       <a href="#top" class="brand">
-        <img src="sysmon.png" alt="SysMon logo" class="brand-logo" />
+        <img src="sysmon.svg" alt="SysMon logo" class="brand-logo" />
         <span class="brand-name">SysMon</span>
-        <span class="version-pill">v1.0.0</span>
+        <span class="version-pill">v1.1</span>
       </a>
-      <nav class="nav-links">
+
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
         <a href="#showcase">Showcase</a>
         <a href="#features">Features</a>
-        <a href="#sunburst">Disk Sunburst</a>
-        <a href="#install">Install</a>
-        <a href="https://github.com/Magpiny/sysinfoviewer" target="_blank" rel="noopener">GitHub</a>
+        <a href="#disk-usage">Disk Map</a>
+        <a href="#install">Download</a>
+        <a href="https://github.com/Magpiny/sysmon" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
@@ -42,36 +50,40 @@
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="eyebrow">C++23 &middot; wxWidgets &middot; libwxchartplus</div>
-          <h1>System telemetry, refined to Apple HIG clarity.</h1>
+          <div class="eyebrow">Linux Desktop System Monitor</div>
+          <h1>See everything your computer is doing, at a glance.</h1>
           <p class="lead">
-            <strong>SysMon</strong> is the ground-up successor to <code>sysinfoviewer</code>.
-            Monitor CPU, memory, processes, hardware, installed packages, and multi-ring
-            <strong>Disk Usage Sunburst</strong> charts — all rendered natively with
-            <strong>ChartPlus</strong>.
+            <strong>SysMon</strong> brings together live performance charts, running apps,
+            hardware details, installed software, and a sub-second visual
+            <strong>Disk Usage Map</strong> — wrapped in a calm, distraction-free design with
+            automatic Light and Dark Mode.
           </p>
           <div class="cta-row">
-            <a href="#install" class="btn btn-primary">Download v1.0.0</a>
-            <a href="https://github.com/Magpiny/sysinfoviewer/releases" target="_blank" rel="noopener" class="btn btn-secondary">GitHub Releases</a>
+            <a href="#install" class="btn btn-primary">Download SysMon</a>
+            <a href="#showcase" class="btn btn-secondary">See Screenshots</a>
+            <a href="https://github.com/Magpiny/sysmon/releases" target="_blank" rel="noopener" class="btn btn-ghost">All Releases</a>
           </div>
-          <div class="palette-strip">
-            <span class="swatch"><i style="background:#0B1F3A"></i>Navy Blue</span>
-            <span class="swatch"><i style="background:#38BDF8"></i>Light Blue</span>
-            <span class="swatch"><i style="background:#F5F7FA;border:1px solid #CBD5E1"></i>Smoke White</span>
+          <div class="highlights-strip">
+            <span class="pill-note">Light &amp; Dark Mode</span>
+            <span class="pill-note">Instant Disk Scan</span>
+            <span class="pill-note">Works Across Linux</span>
           </div>
         </div>
-        <div class="hero-card">
+
+        <div class="hero-card" id="disk-usage">
           <div class="hero-card-header">
-            <img src="sysmon.png" alt="SysMon" class="hero-logo" />
-            <div>
-              <strong>SysMon 1.0</strong>
-              <span class="muted">Live Preview &middot; ChartPlus</span>
+            <img src="sysmon.svg" alt="SysMon" class="hero-logo" />
+            <div class="hero-card-meta">
+              <strong>SysMon</strong>
+              <span class="muted">Interactive Disk Map Preview</span>
             </div>
             <span class="live-dot">LIVE</span>
           </div>
-          <canvas id="sunburstCanvas" width="380" height="320" aria-label="Interactive Disk Usage Sunburst preview"></canvas>
+          <div class="canvas-wrap">
+            <canvas id="sunburstCanvas" width="360" height="300" aria-label="Interactive Disk Usage preview"></canvas>
+          </div>
           <div class="hero-card-footer" id="sunburstReadout">
-            Hover any ring to inspect directory space distribution
+            Hover or tap any ring to see folder space
           </div>
         </div>
       </div>
@@ -80,78 +92,78 @@
     <section id="showcase" class="section section-showcase">
       <div class="container">
         <div class="section-head">
-          <h2>Interface Showcase</h2>
-          <p>Explore all five native views of SysMon — from real-time telemetry doughnuts to the sub-second Disk Usage Sunburst.</p>
+          <h2>Inside SysMon</h2>
+          <p>Five focused views designed to stay fast, clear, and easy to navigate. Click any screenshot to enlarge.</p>
         </div>
 
         <div class="showcase-shell">
-          <div class="showcase-tabs" role="tablist" aria-label="SysMon UI Showcase Tabs">
-            <button class="showcase-tab active" data-slide="0" role="tab" aria-selected="true">
-              <span class="shortcut">Ctrl+1</span> System Info
+          <div class="showcase-tabs" role="tablist" aria-label="SysMon views">
+            <button class="showcase-tab active" type="button" data-slide="0" role="tab" aria-selected="true">
+              <span class="shortcut">1</span> System Info
             </button>
-            <button class="showcase-tab" data-slide="1" role="tab" aria-selected="false">
-              <span class="shortcut">Ctrl+2</span> Processes
+            <button class="showcase-tab" type="button" data-slide="1" role="tab" aria-selected="false">
+              <span class="shortcut">2</span> Processes
             </button>
-            <button class="showcase-tab" data-slide="2" role="tab" aria-selected="false">
-              <span class="shortcut">Ctrl+3</span> Disk Usage
+            <button class="showcase-tab" type="button" data-slide="2" role="tab" aria-selected="false">
+              <span class="shortcut">3</span> Disk Usage
             </button>
-            <button class="showcase-tab" data-slide="3" role="tab" aria-selected="false">
-              <span class="shortcut">Ctrl+4</span> Misc &amp; Hardware
+            <button class="showcase-tab" type="button" data-slide="3" role="tab" aria-selected="false">
+              <span class="shortcut">4</span> Hardware
             </button>
-            <button class="showcase-tab" data-slide="4" role="tab" aria-selected="false">
-              <span class="shortcut">Ctrl+5</span> Installed Apps
+            <button class="showcase-tab" type="button" data-slide="4" role="tab" aria-selected="false">
+              <span class="shortcut">5</span> Installed Apps
             </button>
           </div>
 
           <div class="showcase-stage">
             <div class="showcase-bar">
-              <img src="sysmon.png" alt="SysMon logo" class="brand-logo small" />
-              <span class="showcase-title" id="showcaseTitle">System Information — Live CPU, Memory, Storage, OS &amp; Battery Telemetry</span>
+              <img src="sysmon.svg" alt="SysMon logo" class="brand-logo small" />
+              <span class="showcase-title" id="showcaseTitle">System Information — Processor, memory, whole-drive storage, OS &amp; battery health</span>
               <div class="showcase-nav">
-                <button class="showcase-arrow" id="showcasePrev" aria-label="Previous screenshot">&larr;</button>
+                <button class="showcase-arrow" type="button" id="showcasePrev" aria-label="Previous screenshot">&larr;</button>
                 <span class="showcase-counter" id="showcaseCounter">1 / 5</span>
-                <button class="showcase-arrow" id="showcaseNext" aria-label="Next screenshot">&rarr;</button>
+                <button class="showcase-arrow" type="button" id="showcaseNext" aria-label="Next screenshot">&rarr;</button>
               </div>
             </div>
 
             <div class="showcase-viewport">
-              <figure class="showcase-slide active" data-title="System Information — Live CPU, Memory, Storage, OS &amp; Battery Telemetry">
-                <img src="assets/tab1.png" alt="SysMon System Information tab showing CPU, Memory, Primary Storage doughnuts, OS details, and Battery bar chart" loading="eager" />
+              <figure class="showcase-slide active" data-title="System Information — Processor, memory, whole-drive storage, OS &amp; battery health">
+                <img src="assets/tab1.png" alt="SysMon System Information view" loading="eager" />
               </figure>
-              <figure class="showcase-slide" data-title="Processes — Live Searchable Task Monitor with Icons, Signals &amp; CSV Export">
-                <img src="assets/tab2.png" alt="SysMon Processes tab showing live searchable and sortable process list" loading="lazy" />
+              <figure class="showcase-slide" data-title="Processes — Find heavy tasks fast, close frozen apps, or export a report">
+                <img src="assets/tab2.png" alt="SysMon Processes view" loading="lazy" />
               </figure>
-              <figure class="showcase-slide" data-title="Disk Usage — Multi-Threaded C++23 Scanner &amp; Interactive ChartPlus Sunburst">
-                <img src="assets/tab3.png" alt="SysMon Disk Usage tab showing concentric ChartPlus Sunburst and ranked directory breakdown" loading="lazy" />
+              <figure class="showcase-slide" data-title="Disk Usage — Explore what fills your drive with an interactive folder map">
+                <img src="assets/tab3.png" alt="SysMon Disk Usage view" loading="lazy" />
               </figure>
-              <figure class="showcase-slide" data-title="Miscellaneous Info — Per-Core CPU Bars, 60s Network Throughput, Storage, EDID &amp; ALSA">
-                <img src="assets/tab4.png" alt="SysMon Miscellaneous Info tab showing per-core CPU bars, network throughput, storage devices, display EDID, BIOS, and ALSA audio" loading="lazy" />
+              <figure class="showcase-slide" data-title="Hardware &amp; Network — Live internet speed, per-core load, drives, display &amp; audio">
+                <img src="assets/tab4.png" alt="SysMon Hardware and Network view" loading="lazy" />
               </figure>
-              <figure class="showcase-slide" data-title="Installed Applications — Cross-Distro Package Browser (pacman, dpkg, rpm)">
-                <img src="assets/tab5.png" alt="SysMon Installed Applications tab showing package browser and package detail inspector" loading="lazy" />
+              <figure class="showcase-slide" data-title="Installed Applications — Search every installed app and inspect its details">
+                <img src="assets/tab5.png" alt="SysMon Installed Applications view" loading="lazy" />
               </figure>
             </div>
           </div>
 
           <div class="showcase-thumbs" aria-label="Screenshot thumbnails">
-            <button class="showcase-thumb active" data-slide="0" aria-label="View System Information screenshot">
+            <button class="showcase-thumb active" type="button" data-slide="0" aria-label="View System Information screenshot">
               <img src="assets/tab1.png" alt="System Information thumbnail" loading="lazy" />
               <span>1. System Info</span>
             </button>
-            <button class="showcase-thumb" data-slide="1" aria-label="View Processes screenshot">
+            <button class="showcase-thumb" type="button" data-slide="1" aria-label="View Processes screenshot">
               <img src="assets/tab2.png" alt="Processes thumbnail" loading="lazy" />
               <span>2. Processes</span>
             </button>
-            <button class="showcase-thumb" data-slide="2" aria-label="View Disk Usage screenshot">
+            <button class="showcase-thumb" type="button" data-slide="2" aria-label="View Disk Usage screenshot">
               <img src="assets/tab3.png" alt="Disk Usage thumbnail" loading="lazy" />
               <span>3. Disk Usage</span>
             </button>
-            <button class="showcase-thumb" data-slide="3" aria-label="View Miscellaneous Info screenshot">
-              <img src="assets/tab4.png" alt="Miscellaneous Info thumbnail" loading="lazy" />
-              <span>4. Misc Info</span>
+            <button class="showcase-thumb" type="button" data-slide="3" aria-label="View Hardware screenshot">
+              <img src="assets/tab4.png" alt="Hardware thumbnail" loading="lazy" />
+              <span>4. Hardware</span>
             </button>
-            <button class="showcase-thumb" data-slide="4" aria-label="View Installed Applications screenshot">
-              <img src="assets/tab5.png" alt="Installed Applications thumbnail" loading="lazy" />
+            <button class="showcase-thumb" type="button" data-slide="4" aria-label="View Installed Apps screenshot">
+              <img src="assets/tab5.png" alt="Installed Apps thumbnail" loading="lazy" />
               <span>5. Installed Apps</span>
             </button>
           </div>
@@ -162,39 +174,39 @@
     <section id="features" class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Five Focused Views</h2>
-          <p>Clean left-sidebar navigation, elevated Smoke White cards, and zero visual noise.</p>
+          <h2>Built for Everyday Clarity</h2>
+          <p>Everything you need to keep an eye on your computer, without cluttered menus or guesswork.</p>
         </div>
         <div class="feature-grid">
           <article class="card">
-            <span class="badge">Ctrl+1</span>
-            <h3>System Information</h3>
-            <p>Live ChartPlus doughnuts for CPU, Memory (Used/Cached/Free + Swap), and Primary Storage alongside OS, uptime, and Battery &amp; Power telemetry.</p>
+            <span class="badge">View 1</span>
+            <h3>System Overview</h3>
+            <p>Watch live processor, memory, and whole-drive storage gauges alongside your operating system, uptime, and laptop battery health.</p>
           </article>
           <article class="card">
-            <span class="badge">Ctrl+2</span>
-            <h3>Processes</h3>
-            <p>Instant live search, multi-column sorting, auto-refresh, graceful <code>SIGTERM</code> / <code>SIGKILL</code> actions, process inspector, and CSV export.</p>
+            <span class="badge">View 2</span>
+            <h3>Running Apps</h3>
+            <p>Spot which apps are slowing you down with recognizable app icons, instant search, sorting, safe close or force quit, and spreadsheet export.</p>
           </article>
-          <article class="card card-accent" id="sunburst">
-            <span class="badge badge-light">Ctrl+3 &middot; NEW</span>
-            <h3>Disk Usage Sunburst</h3>
-            <p>Non-blocking background scanner renders a concentric ChartPlus Sunburst of mounted partitions and directories with one-click drill-down.</p>
-          </article>
-          <article class="card">
-            <span class="badge">Ctrl+4</span>
-            <h3>Miscellaneous Hardware</h3>
-            <p>60-second rolling network throughput area chart, per-core CPU bars, storage utilization bars, EDID display info, ALSA audio, GPU, and DMI BIOS.</p>
+          <article class="card card-accent">
+            <span class="badge badge-light">View 3 &middot; Fast</span>
+            <h3>Visual Disk Usage</h3>
+            <p>Scan hundreds of gigabytes in a blink. See which folders take the most space and double-click any folder to zoom straight in.</p>
           </article>
           <article class="card">
-            <span class="badge">Ctrl+5</span>
-            <h3>Installed Applications</h3>
-            <p>Cross-distro package inspector automatically supporting <code>pacman</code>, <code>dpkg</code>, and <code>rpm</code> with instant search and metadata view.</p>
+            <span class="badge">View 4</span>
+            <h3>Hardware &amp; Network</h3>
+            <p>Check live upload and download speeds, individual processor cores, all connected drives, screen details, motherboard info, and audio outputs.</p>
           </article>
           <article class="card">
-            <span class="badge">Native</span>
-            <h3>Powered by ChartPlus</h3>
-            <p>Every chart uses <code>libwxchartplus</code> for crisp anti-aliased rendering, consistent typography, and minimal CPU overhead.</p>
+            <span class="badge">View 5</span>
+            <h3>Installed Apps</h3>
+            <p>Search every installed program on Arch, Ubuntu, Debian, or Fedora systems, read descriptions, and jump straight to project homepages.</p>
+          </article>
+          <article class="card">
+            <span class="badge">Comfort</span>
+            <h3>Automatic Dark &amp; Light Mode</h3>
+            <p>Matches your desktop theme automatically, or switch anytime with a single click from the sidebar or <code>Ctrl+T</code>.</p>
           </article>
         </div>
       </div>
@@ -203,43 +215,42 @@
     <section id="install" class="section section-navy">
       <div class="container">
         <div class="section-head section-head-light">
-          <h2>Install SysMon v1.0.0</h2>
-          <p>Native packages built and verified for Arch, Ubuntu/Debian, Fedora/RHEL, and universal AppImage.</p>
+          <h2>Download SysMon</h2>
+          <p>Ready-to-run packages for Arch, Ubuntu, Debian, Fedora, and a universal AppImage.</p>
         </div>
 
         <div class="install-box">
-          <div class="tabs" role="tablist">
-            <button class="tab active" data-target="arch" role="tab">Arch / CachyOS (AUR)</button>
-            <button class="tab" data-target="ubuntu" role="tab">Ubuntu / Debian (.deb)</button>
-            <button class="tab" data-target="fedora" role="tab">Fedora / RHEL (.rpm)</button>
-            <button class="tab" data-target="appimage" role="tab">AppImage</button>
-            <button class="tab" data-target="source" role="tab">Build from Source</button>
+          <div class="tabs" role="tablist" aria-label="Choose your Linux distribution">
+            <button class="tab active" type="button" data-target="arch" role="tab">Arch / CachyOS</button>
+            <button class="tab" type="button" data-target="ubuntu" role="tab">Ubuntu / Debian</button>
+            <button class="tab" type="button" data-target="fedora" role="tab">Fedora / RHEL</button>
+            <button class="tab" type="button" data-target="appimage" role="tab">AppImage</button>
           </div>
 
           <div class="tab-panels">
-            <pre class="code-panel active" id="panel-arch"><code># Install via AUR helper
+            <pre class="code-panel active" id="panel-arch"><code># Install from AUR
 yay -S sysinfoviewer
 
 # Launch SysMon
 sysmon</code></pre>
 
-            <pre class="code-panel" id="panel-ubuntu"><code># Download sysmon_1.0.0_amd64.deb from GitHub Releases
-sudo apt install ./sysmon_1.0.0_amd64.deb
+            <pre class="code-panel" id="panel-ubuntu"><code># Download the .deb package from GitHub Releases, then run:
+sudo apt install ./sysmon_1.1_amd64.deb
 sysmon</code></pre>
 
-            <pre class="code-panel" id="panel-fedora"><code># Download sysmon-1.0.0-1.x86_64.rpm from GitHub Releases
-sudo dnf install ./sysmon-1.0.0-1.x86_64.rpm
+            <pre class="code-panel" id="panel-fedora"><code># Download the .rpm package from GitHub Releases, then run:
+sudo dnf install ./sysmon-1.1-1.x86_64.rpm
 sysmon</code></pre>
 
-            <pre class="code-panel" id="panel-appimage"><code>chmod +x SysMon-1.0.0-x86_64.AppImage
-./SysMon-1.0.0-x86_64.AppImage</code></pre>
-
-            <pre class="code-panel" id="panel-source"><code>git clone --branch fresh https://github.com/Magpiny/sysinfoviewer.git sysmon
-cd sysmon
-./build.sh
-./build/sysmon</code></pre>
+            <pre class="code-panel" id="panel-appimage"><code># Download the AppImage from GitHub Releases, then run:
+chmod +x SysMon-1.1-x86_64.AppImage
+./SysMon-1.1-x86_64.AppImage</code></pre>
           </div>
-          <button class="copy-btn" id="copyBtn">Copy Command</button>
+
+          <div class="install-actions">
+            <button class="copy-btn" type="button" id="copyBtn">Copy Command</button>
+            <a href="https://github.com/Magpiny/sysmon/releases" target="_blank" rel="noopener" class="release-link">Open GitHub Releases &rarr;</a>
+          </div>
         </div>
       </div>
     </section>
@@ -247,13 +258,25 @@ cd sysmon
 
   <footer class="footer">
     <div class="container footer-inner">
-      <div class="brand">
-        <img src="sysmon.png" alt="SysMon" class="brand-logo small" />
-        <span>SysMon v1.0.0 &middot; MIT License</span>
+      <a href="#top" class="brand">
+        <img src="sysmon.svg" alt="SysMon logo" class="brand-logo small" />
+        <span>SysMon &middot; Free &amp; Open Source (MIT)</span>
+      </a>
+      <div class="footer-links">
+        <a href="#showcase">Showcase</a>
+        <a href="#features">Features</a>
+        <a href="#install">Download</a>
+        <a href="https://github.com/Magpiny/sysmon" target="_blank" rel="noopener">GitHub</a>
       </div>
-      <p class="muted">Legacy <code>sysinfoviewer</code> v0.3.4 remains archived on the <code>main</code> branch.</p>
     </div>
   </footer>
+
+  <!-- Fullscreen Lightbox for Screenshots -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged screenshot" hidden>
+    <button class="lightbox-close" type="button" id="lightboxClose" aria-label="Close fullscreen view">&times;</button>
+    <img id="lightboxImg" src="" alt="" />
+    <p class="lightbox-caption" id="lightboxCaption"></p>
+  </div>
 
   <script src="sys.js"></script>
 </body>
