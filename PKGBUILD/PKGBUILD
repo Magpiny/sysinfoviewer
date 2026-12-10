@@ -11,11 +11,11 @@ conflicts=('sysmon')
 depends=('wxwidgets-gtk3' 'curl' 'alsa-lib' 'libdrm' 'pciutils' 'upower' 'util-linux')
 makedepends=('cmake' 'gcc' 'git' 'pkgconf' 'boost')
 options=('!debug')
-source=("git+https://github.com/Magpiny/sysinfoviewer.git#tag=v${pkgver}")
+source=("sysmon::git+https://github.com/Magpiny/sysmon.git#tag=v${pkgver}")
 sha256sums=('SKIP')
 
 build() {
-    cd "$srcdir/sysinfoviewer"
+    cd "$srcdir/sysmon"
     cmake -B build \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
@@ -24,6 +24,6 @@ build() {
 }
 
 package() {
-    cd "$srcdir/sysinfoviewer"
+    cd "$srcdir/sysmon"
     DESTDIR="$pkgdir" cmake --install build
 }
