@@ -37,6 +37,17 @@ else()
     FetchContent_MakeAvailable(chartplus)
 endif()
 
+# Guard against GCC 14 -O3 false-positive -Wstringop-overflow inside libstdc++ std::vector::insert
+# when ChartPlus builds with -Werror (e.g. AlmaLinux/RHEL 9 gcc-toolset-14).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    if(TARGET chartplus_core)
+        target_compile_options(chartplus_core PRIVATE -Wno-stringop-overflow)
+    endif()
+    if(TARGET wxChartPlus)
+        target_compile_options(wxChartPlus PRIVATE -Wno-stringop-overflow)
+    endif()
+endif()
+
 # ==============================================================================
 # System Dependencies
 # ==============================================================================
